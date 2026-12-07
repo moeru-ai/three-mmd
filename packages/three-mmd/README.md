@@ -72,6 +72,21 @@ the animated pose first, so nothing you wrote leaks into the following frame.
 Rotate the real eye bones (`左目`/`右目`) rather than `両目`: `両目` reaches the
 eyes through a grant, which is solved inside the update.
 
+## Morphs
+
+Every PMX morph keeps its slot in `mesh.morphTargetInfluences`, so a morph is
+driven by name or index the same way for every type:
+
+```ts
+const index = mmd.mesh.morphTargetDictionary!['まばたき']
+mmd.mesh.morphTargetInfluences![index] = 1
+```
+
+Vertex and material morphs (and group morphs that contain them) are evaluated
+by `mmd.update()`. Material morphs change the colors, opacity and texture
+tints of the MMD materials, so weights written after the update take effect on
+the next one. Bone, UV and flip/impulse morphs are not evaluated yet.
+
 ## Outlines
 
 Each material carries its PMX edge settings in

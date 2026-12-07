@@ -6,6 +6,7 @@ import type { MMDAnimationUserData, MMDPropertyTrackData } from './build-animati
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 import { Quaternion, Vector3 } from 'three'
 
+import { MMDMaterialMorphs } from '../materials/morph-controller'
 import { GrantSolver } from '../physics/grant-solver'
 import { MMDIKSolver } from '../physics/mmd-ik-solver'
 
@@ -91,12 +92,14 @@ export class MMD {
   private readonly currentAnimationIKWeights = new Map<number, number>()
   private readonly ikBoneIndicesByName = new Map<string, number>()
   private ikRotations: Quaternion[]
+  private readonly materialMorphs: MMDMaterialMorphs
   private readonly normalizedIkBoneIndicesByName = new Map<string, number>()
 
   constructor(pmx: PmxObject, mesh: SkinnedMesh) {
     this.pmx = pmx
     this.mesh = mesh
     this.scale = 1
+    this.materialMorphs = new MMDMaterialMorphs(pmx, mesh)
     this.ikRotations = pmx.bones.map(() => new Quaternion())
     this.ikSolver = new MMDIKSolver(mesh, pmx, this.ikRotations)
     this.grantSolver = new GrantSolver(mesh, pmx, this.ikRotations)
@@ -133,6 +136,7 @@ export class MMD {
 
   /** Restores unchanged solver output, captures the input, and evaluates pre-physics bones. */
   public beforePhysics(options: MMDUpdateOptions = {}) {
+    this.materialMorphs.update()
     this.restoreAxisLimitInputs()
     this.grantSolver.beginFrame()
     this.ikSolver.beginFrame()

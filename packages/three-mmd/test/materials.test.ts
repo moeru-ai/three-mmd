@@ -1,3 +1,4 @@
+import type { PmxObject as PmxObjectType } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 import type { MeshDepthMaterial, MeshDistanceMaterial } from 'three'
 
 import type { MMDMaterialParameters } from '../src/materials/types'
@@ -9,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MMDMaterialPlugin } from '../src/loaders/loader-plugin'
 import { installMMDMaterialBindings } from '../src/materials/bindings'
 import { applyMMDMaterialMorph, createMMDMaterialEvaluatedState } from '../src/materials/morph'
+import { MMDMaterialMorphs } from '../src/materials/morph-controller'
 import { MMDPhysicalMaterial } from '../src/materials/physical/mmd-physical-material'
 import { setSdefEnabled } from '../src/materials/sdef'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
@@ -295,7 +297,7 @@ describe('sdef geometry layout', () => {
       softBodies: [],
       textures: [],
       vertices: [{ additionalVec4: [], boneWeight: { boneIndices: [0, 1], boneWeights: { boneWeight0: 0.25, c: [1, 2, 3], r0: [4, 5, 6], r1: [7, 8, 9] } }, edgeScale: 1, normal: [0, 1, 0], position: [0, 0, 0], uv: [0, 0], weightType: 3 }],
-    } as unknown as PmxObject
+    } as unknown as PmxObjectType
 
     const geometry = buildGeometry(pmx)
     expect(Array.from(geometry.getAttribute('mmdSdefMask').array)).toEqual([1])
@@ -330,5 +332,52 @@ describe('pmx outline parameters', () => {
       edgeSize: 0,
       flag: PmxObject.Material.Flag.EnabledToonEdge,
     }).visible).toBe(false)
+  })
+})
+
+describe('material morph runtime', () => {
+  const build = (weights: number[]) => {
+    const material = new MMDToonMaterial({ color: 0xFFFFFF, opacity: 1 })
+    const element = (type: number, diffuse: number[], index = 0) => ({
+      ambient: [0, 0, 0],
+      diffuse,
+      index,
+      shininess: 0,
+      specular: [0, 0, 0],
+      sphereTextureColor: [0, 0, 0, 0],
+      textureColor: [0, 0, 0, 0],
+      toonTextureColor: [0, 0, 0, 0],
+      type,
+    })
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const pmx = {
+      materials: [{}],
+      morphs: [
+        { elements: [element(0, [0.5, 0.5, 0.5, 1])], name: 'dim', type: PmxObject.Morph.Type.MaterialMorph },
+        { indices: [0], name: 'group', ratios: [0.5], type: PmxObject.Morph.Type.GroupMorph },
+      ],
+    } as unknown as PmxObjectType
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const mesh = { material: [material], morphTargetInfluences: weights } as unknown as SkinnedMesh
+    return { material, mesh, morphs: new MMDMaterialMorphs(pmx, mesh) }
+  }
+
+  it('applies, drives through groups, and restores the base', () => {
+    const { material, mesh, morphs } = build([0, 0])
+    morphs.update()
+    expect(material.color.r).toBeCloseTo(1)
+
+    mesh.morphTargetInfluences![0] = 1
+    morphs.update()
+    expect(material.color.r).toBeCloseTo(0.5)
+
+    mesh.morphTargetInfluences![0] = 0
+    mesh.morphTargetInfluences![1] = 1
+    morphs.update()
+    expect(material.color.r).toBeCloseTo(0.75)
+
+    mesh.morphTargetInfluences![1] = 0
+    morphs.update()
+    expect(material.color.r).toBeCloseTo(1)
   })
 })
