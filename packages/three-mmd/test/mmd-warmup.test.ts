@@ -13,10 +13,17 @@ const createMmd = () => {
 
   const pmx = {
     bones: [{
+      appendTransform: undefined,
+      axisLimit: undefined,
+      englishName: 'bone',
+      externalParentTransform: undefined,
       flag: 0,
+      ik: undefined,
+      localVector: undefined,
       name: 'bone',
       parentBoneIndex: -1,
       position: [0, 0, 0],
+      tailPosition: -1,
       transformOrder: 0,
     }],
     joints: [],

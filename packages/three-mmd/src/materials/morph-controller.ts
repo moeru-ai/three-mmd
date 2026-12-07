@@ -26,12 +26,11 @@ export class MMDMaterialMorphs {
   /** Material morphs and the weights they contribute through, in PMX order. */
   private readonly contributions: { contribution: Contribution, morph: MaterialMorph }[] = []
   private readonly materialIndices = new Set<number>()
+  private readonly mesh: SkinnedMesh
   private previous: number[] | undefined
 
-  constructor(
-    private readonly pmx: PmxObject,
-    private readonly mesh: SkinnedMesh,
-  ) {
+  constructor(pmx: PmxObject, mesh: SkinnedMesh) {
+    this.mesh = mesh
     pmx.morphs.forEach((morph, index) => {
       if (morph.type === Pmx.Morph.Type.MaterialMorph) {
         this.contributions.push({ contribution: { morph: index, ratio: 1 }, morph })
