@@ -59,13 +59,21 @@ export const postParseProcessing = (pmx: PmxObject): PmxObject => {
     }
   })
 
-  // Morphs: vertex morph deltas
+  // Morphs: vertex morph deltas, bone morph translations and rotations
   pmx.morphs.forEach((morph) => {
-    if (morph.type !== PmxObject.Morph.Type.VertexMorph)
-      return
-
-    for (let i = 0; i < morph.positions.length; i += 3)
-      morph.positions[i + 2] = -morph.positions[i + 2]
+    if (morph.type === PmxObject.Morph.Type.VertexMorph) {
+      for (let i = 0; i < morph.positions.length; i += 3)
+        morph.positions[i + 2] = -morph.positions[i + 2]
+    }
+    else if (morph.type === PmxObject.Morph.Type.BoneMorph) {
+      for (let i = 0; i < morph.positions.length; i += 3)
+        morph.positions[i + 2] = -morph.positions[i + 2]
+      // Quaternion (x, y, z, w) => (-x, -y, z, w), as for rigid body rotations.
+      for (let i = 0; i < morph.rotations.length; i += 4) {
+        morph.rotations[i] = -morph.rotations[i]
+        morph.rotations[i + 1] = -morph.rotations[i + 1]
+      }
+    }
   })
 
   // Rigid bodies: shape offsets

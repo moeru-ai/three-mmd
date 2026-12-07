@@ -138,10 +138,9 @@ export const buildGeometry = (pmx: PmxObject): BufferGeometry => {
     else if (morph.type === PmxObject.Morph.Type.VertexMorph) {
       updateAttributes(attribute, morph, 1.0)
     }
-    // TODO: Evaluate bone/material morphs in an MMD pose controller, UV and
-    // additional-UV morphs in the material shader, and PMX 2.1 flip/impulse
-    // morphs in their respective runtime phases. Their slots intentionally
-    // remain no-op position targets until those evaluators exist.
+    // Bone and material morphs are evaluated by the MMD runtime from these
+    // weights. TODO: UV and additional-UV morphs in the material shader, and
+    // PMX 2.1 flip/impulse morphs. Their slots remain no-op position targets.
 
     morphPositions.push(attribute)
   }

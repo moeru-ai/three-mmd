@@ -9,6 +9,7 @@ import { Quaternion, Vector3 } from 'three'
 import { MMDMaterialMorphs } from '../materials/morph-controller'
 import { GrantSolver } from '../physics/grant-solver'
 import { MMDIKSolver } from '../physics/mmd-ik-solver'
+import { MMDBoneMorphs } from './bone-morphs'
 
 export interface MMDUpdateOptions {
   grant?: boolean
@@ -87,6 +88,7 @@ export class MMD {
   private animationPose?: { position: Vector3, rotation: Quaternion }[]
   private readonly axisLimitedBones: AxisLimitedBone[]
   private axisLimitsApplied = false
+  private readonly boneMorphs: MMDBoneMorphs
   private readonly boneOrder: number[]
   private readonly currentAnimationIKStates = new Map<number, boolean>()
   private readonly currentAnimationIKWeights = new Map<number, number>()
@@ -100,6 +102,7 @@ export class MMD {
     this.mesh = mesh
     this.scale = 1
     this.materialMorphs = new MMDMaterialMorphs(pmx, mesh)
+    this.boneMorphs = new MMDBoneMorphs(pmx, mesh)
     this.ikRotations = pmx.bones.map(() => new Quaternion())
     this.ikSolver = new MMDIKSolver(mesh, pmx, this.ikRotations)
     this.grantSolver = new GrantSolver(mesh, pmx, this.ikRotations)
@@ -129,6 +132,7 @@ export class MMD {
   /** Evaluates post-physics bones after the physics service writes back its pose. */
   public afterPhysics(options: MMDUpdateOptions = {}) {
     this.updateBones(true, options)
+    this.boneMorphs.endFrame()
     this.grantSolver.endFrame()
     this.ikSolver.endFrame()
     this.recordAxisLimitOutputs()
@@ -138,6 +142,7 @@ export class MMD {
   public beforePhysics(options: MMDUpdateOptions = {}) {
     this.materialMorphs.update()
     this.restoreAxisLimitInputs()
+    this.boneMorphs.restore()
     this.grantSolver.beginFrame()
     this.ikSolver.beginFrame()
     const bones = this.mesh.skeleton.bones
@@ -150,6 +155,7 @@ export class MMD {
       pose.rotation.copy(bones[index].quaternion)
     })
     this.applyAxisLimits()
+    this.boneMorphs.apply()
     this.updateBones(false, options)
   }
 
@@ -165,6 +171,7 @@ export class MMD {
       bone.quaternion.copy(pose.rotation)
     })
     this.axisLimitsApplied = false
+    this.boneMorphs.reset()
     this.grantSolver.reset()
     this.ikSolver.reset()
   }

@@ -57,10 +57,10 @@ const index = mmd.mesh.morphTargetDictionary!['まばたき']
 mmd.mesh.morphTargetInfluences![index] = 1
 ```
 
-Vertex and material morphs (and group morphs that contain them) are evaluated
-by `mmd.update()`. Material morphs change the colors, opacity and texture
-tints of the MMD materials, so weights written after the update take effect on
-the next one. Bone, UV and flip/impulse morphs are not evaluated yet.
+Vertex, bone and material morphs (and group morphs that contain them) are
+evaluated by `mmd.update()`. Bone and material morphs are applied inside the
+update, so weights written after it take effect on the next one. UV and
+flip/impulse morphs are not evaluated yet.
 
 ## Outlines
 
