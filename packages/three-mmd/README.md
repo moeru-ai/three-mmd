@@ -41,6 +41,47 @@ const vpd = await new VPDLoader().loadAsync('/poses/pose.vpd')
 applyVPD(mmd, vpd)
 ```
 
+## Switch between animations
+
+An app with several motions (idle, talk, greet) needs no extra controller:
+keep one action per clip on the same mixer and cross-fade with plain Three.js.
+
+```ts
+import { buildAnimation, VMDLoader } from '@moeru/three-mmd'
+import { LoopOnce, LoopRepeat } from 'three'
+
+const loader = new VMDLoader()
+const action = async (url: string) =>
+  mixer.clipAction(buildAnimation(await loader.loadAsync(url), mmd.mesh))
+
+const idle = await action('/motions/idle.vmd')
+const greet = await action('/motions/greet.vmd')
+idle.setLoop(LoopRepeat, Infinity).play()
+
+const playOnce = (next: typeof greet, seconds = 0.3) => {
+  next.reset().setLoop(LoopOnce, 1)
+  next.clampWhenFinished = true
+  next.play()
+  idle.crossFadeTo(next, seconds, false)
+
+  // Fade back to idle when the motion ends.
+  const back = (event: { action: typeof greet }) => {
+    if (event.action !== next)
+      return
+    mixer.removeEventListener('finished', back)
+    idle.reset().play()
+    next.crossFadeTo(idle, seconds, false)
+  }
+  mixer.addEventListener('finished', back)
+}
+```
+
+Keep calling `updateWithMixer()` as usual. The mixer blends the bone and morph
+tracks of the active actions, and physics keeps simulating through the fade, so
+nothing needs to be reset. Only a jump in time does: `MMDAnimationManager`
+restarts physics after a step longer than two seconds, while with
+`updateWithMixer()` call `mmd.physics?.reset?.()` yourself after seeking.
+
 ## Coordinate multiple MMD assets
 
 `MMDAnimationManager` owns one standard Three.js mixer per MMD model and can
