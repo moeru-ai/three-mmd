@@ -136,6 +136,25 @@ describe('mMDAnimationManager', () => {
     expect(events).toEqual(['reset', 'update', 'reset'])
   })
 
+  it('resets physics after a long step but not after a normal one', () => {
+    const mmd = createMmd('physics-seek')
+    const reset = vi.fn()
+    mmd.setPhysics(() => ({ createHelper: <T>() => undefined as T, reset, update: () => {} }))
+    const manager = new MMDAnimationManager()
+    manager.add(mmd, {
+      animation: new AnimationClip('long', 100, [
+        new VectorKeyframeTrack('.bones[0].position', [0, 100], [0, 0, 0, 1, 0, 0]),
+      ]),
+    })
+
+    manager.update(1 / 60)
+    manager.update(1)
+    expect(reset).not.toHaveBeenCalled()
+
+    manager.update(30)
+    expect(reset).toHaveBeenCalledOnce()
+  })
+
   it('passes MMD update options to every registered model', () => {
     const mmd = createMmd('options')
     const physicsUpdate = vi.fn()

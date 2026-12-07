@@ -34,6 +34,9 @@ const playAnimation = (
 }
 
 /** Coordinates MMD, camera, and audio animation on a single render-loop update. */
+/** Seconds a single update may advance before physics restarts from the new pose. */
+const PHYSICS_RESET_STEP = 2
+
 export class MMDAnimationManager {
   private audio?: Audio
   private audioDelay = 0
@@ -245,7 +248,8 @@ export class MMDAnimationManager {
     mmd.updateAnimation(mixer)
     mmd.beforePhysics(options)
 
-    if (skeletalAnimationLooped)
+    // A loop or a long step (a seek, a stalled tab) leaves the bodies far from the new pose.
+    if (skeletalAnimationLooped || Math.abs(delta) > PHYSICS_RESET_STEP)
       mmd.physics?.reset?.()
 
     if (options?.physics !== false)
