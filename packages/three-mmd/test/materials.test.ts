@@ -1,8 +1,8 @@
-import type { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 import type { MeshDepthMaterial, MeshDistanceMaterial } from 'three'
 
 import type { MMDMaterialParameters } from '../src/materials/types'
 
+import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 import { Bone, BufferGeometry, Color, CustomBlending, DoubleSide, Float32BufferAttribute, FrontSide, NormalBlending, ShaderLib, Skeleton, SkinnedMesh, Texture } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -13,6 +13,7 @@ import { MMDPhysicalMaterial } from '../src/materials/physical/mmd-physical-mate
 import { setSdefEnabled } from '../src/materials/sdef'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
 import { buildGeometry } from '../src/utils/build-geometry'
+import { mapPmxToOutlineParameters } from '../src/utils/build-material'
 
 const parameters = (): MMDMaterialParameters => ({
   ambient: new Color(0.1, 0.2, 0.3),
@@ -301,5 +302,33 @@ describe('sdef geometry layout', () => {
     expect(Array.from(geometry.getAttribute('mmdSdefC').array)).toEqual([1, 2, 3])
     expect(Array.from(geometry.getAttribute('mmdSdefRW0').array)).toEqual([-0.125, 0.875, 1.875])
     expect(Array.from(geometry.getAttribute('mmdSdefRW1').array)).toEqual([1.375, 2.375, 3.375])
+  })
+})
+
+describe('pmx outline parameters', () => {
+  it('maps PMX edge settings to Three OutlineEffect parameters', () => {
+    const material = {
+      edgeColor: [0.1, 0.2, 0.3, 0.5],
+      edgeSize: 1.5,
+      flag: PmxObject.Material.Flag.EnabledToonEdge,
+    } as PmxObject.Material
+
+    expect(mapPmxToOutlineParameters(material)).toEqual({
+      alpha: 0.5,
+      color: [0.1, 0.2, 0.3],
+      thickness: 0.005,
+      visible: true,
+    })
+  })
+
+  it('hides the outline without the edge flag or with zero size', () => {
+    const base = { edgeColor: [0, 0, 0, 1] } as PmxObject.Material
+
+    expect(mapPmxToOutlineParameters({ ...base, edgeSize: 1, flag: 0 }).visible).toBe(false)
+    expect(mapPmxToOutlineParameters({
+      ...base,
+      edgeSize: 0,
+      flag: PmxObject.Material.Flag.EnabledToonEdge,
+    }).visible).toBe(false)
   })
 })

@@ -72,6 +72,17 @@ const mapPmxToMaterialParameters = (
   }
 }
 
+/**
+ * Reads the PMX edge settings in the shape of Three's `OutlineEffect`, which
+ * looks for `material.userData.outlineParameters`.
+ */
+export const mapPmxToOutlineParameters = (material: PmxObject.Material) => ({
+  alpha: material.edgeColor[3],
+  color: [material.edgeColor[0], material.edgeColor[1], material.edgeColor[2]],
+  thickness: material.edgeSize / 300,
+  visible: (material.flag & PmxObject.Material.Flag.EnabledToonEdge) !== 0 && material.edgeSize > 0,
+})
+
 export const applyMorphTransparencyFix = (materials: Material[], morphs: readonly PmxObject.Morph[]) => {
   const checkAlphaMorph = (elements: PmxObject.Morph.MaterialMorph['elements'], targetMaterials: Material[]) => {
     for (const element of elements) {
@@ -133,7 +144,9 @@ export const buildMaterial = (
       material.textureAlphaMode = mode
       material.updateAlpha()
     })
-    materials.push(new MaterialType(parameters))
+    const material = new MaterialType(parameters)
+    material.userData.outlineParameters = mapPmxToOutlineParameters(pmxMaterial)
+    materials.push(material)
   }
 
   applyMorphTransparencyFix(materials, data.morphs)

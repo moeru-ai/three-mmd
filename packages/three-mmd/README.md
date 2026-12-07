@@ -63,6 +63,21 @@ Animations passed to `add` are created and played by the manager. The mixer and
 actions remain internal, so callers only need to register objects and call
 `update()`.
 
+## Overriding the pose after the update
+
+Apps often drive eyes, the head, or morphs themselves (gaze, lip sync). Write
+bone rotations and `morphTargetInfluences` **after** `updateWithMixer()` each
+frame, so they win over the VMD keyframes. The next `updateWithMixer()` restores
+the animated pose first, so nothing you wrote leaks into the following frame.
+Rotate the real eye bones (`左目`/`右目`) rather than `両目`: `両目` reaches the
+eyes through a grant, which is solved inside the update.
+
+## Outlines
+
+Each material carries its PMX edge settings in
+`material.userData.outlineParameters`, which is what Three's `OutlineEffect`
+reads, so `OutlineEffect` works with it as is.
+
 ## Physics plugins
 
 Physics is provided by separate packages. Register one plugin before loading
