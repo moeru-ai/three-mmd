@@ -273,6 +273,23 @@ export class MMD {
     this.update(delta, options)
   }
 
+  /**
+   * Steps physics at rest so hair and skirts settle before the first frame.
+   *
+   * Call it once after installing physics and before playing an animation.
+   * It runs the full update (IK, grant and physics) so bones that follow
+   * grants are in place while the bodies settle.
+   */
+  public warmupPhysics(frames = 60) {
+    if (!this.physics)
+      return
+
+    for (let i = 0; i < frames; i++) {
+      this.beforeUpdate()
+      this.update(1 / 60)
+    }
+  }
+
   /** Projects the animated rotation of fixed-axis bones, before append transforms and IK build on it. */
   private applyAxisLimits() {
     const bones = this.mesh.skeleton.bones

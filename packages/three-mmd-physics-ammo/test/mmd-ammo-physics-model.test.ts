@@ -135,6 +135,7 @@ describe('mmdAmmoPhysicsModel', () => {
     setPrivate(model, 'bodyModelTransforms', [bodyModelTransform])
     setPrivate(model, 'inversePhysicsRootMatrix', new Matrix4())
     setPrivate(model, 'inverseRootMatrix', new Matrix4())
+    setPrivate(model, 'lastRootMatrix', new Matrix4())
     setPrivate(model, 'physicsRootMatrix', new Matrix4())
     setPrivate(model, 'rootQuaternion', new Quaternion())
     setPrivate(model, 'temporaryMatrixA', new Matrix4())

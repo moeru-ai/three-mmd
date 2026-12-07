@@ -52,6 +52,10 @@ const mmd = await new MMDLoader()
   .loadAsync('/models/miku_v2.pmd')
 ```
 
+Call `mmd.warmupPhysics()` once after loading, before the first animation, so
+hair and skirts settle instead of swinging at startup. Moving or rotating the
+model between frames is handled by the physics plugin; the bodies move with it.
+
 The default material backend is the WebGL `MMDToonMaterial`.
 
 ## See also

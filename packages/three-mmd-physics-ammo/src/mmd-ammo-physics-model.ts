@@ -52,8 +52,12 @@ export class MmdAmmoPhysicsModel {
   private gravity = new Vector3(0, -98, 0)
   private readonly inversePhysicsRootMatrix = new Matrix4()
   private readonly inverseRootMatrix = new Matrix4()
+  private readonly lastRootMatrix = new Matrix4()
   private readonly mmd: MMD
   private readonly physicsRootMatrix = new Matrix4()
+  private readonly rootDeltaMatrix = new Matrix4()
+  private readonly rootDeltaPosition = new Vector3()
+  private readonly rootDeltaQuaternion = new Quaternion()
   private readonly rootQuaternion = new Quaternion()
   private readonly temporaryAmmoQuaternion: Ammo.btQuaternion
   private readonly temporaryAmmoTransform: Ammo.btTransform
@@ -65,6 +69,7 @@ export class MmdAmmoPhysicsModel {
   private readonly temporaryPositionB = new Vector3()
   private readonly temporaryQuaternion = new Quaternion()
   private readonly temporaryScale = new Vector3()
+  private readonly temporaryVelocity = new Vector3()
   private readonly world: AmmoWorld
 
   public constructor(
@@ -151,6 +156,7 @@ export class MmdAmmoPhysicsModel {
 
   public initialize() {
     this.readRootTransform()
+    this.lastRootMatrix.copy(this.physicsRootMatrix)
     this.mmd.mesh.updateMatrixWorld(true)
 
     for (let i = 0; i < this.bodies.length; i++) {
@@ -246,6 +252,8 @@ export class MmdAmmoPhysicsModel {
     if (this.disposed)
       return
 
+    this.readRootTransform()
+    this.followRootMotion()
     this.syncBodies()
     this.world.step(delta)
     this.finishTemporalKinematics()
@@ -561,6 +569,46 @@ export class MmdAmmoPhysicsModel {
     }
   }
 
+  /**
+   * Carries bodies along when the model root moves or rotates between
+   * updates. Bodies live in world space, so without this a dragged or turned
+   * model leaves them behind and stretches the joints that hold them.
+   */
+  private followRootMotion() {
+    const delta = this.rootDeltaMatrix
+      .copy(this.physicsRootMatrix)
+      .multiply(this.temporaryMatrixA.copy(this.lastRootMatrix).invert())
+    this.lastRootMatrix.copy(this.physicsRootMatrix)
+
+    delta.decompose(
+      this.rootDeltaPosition,
+      this.rootDeltaQuaternion,
+      this.temporaryScale,
+    )
+    if (
+      this.rootDeltaPosition.lengthSq() < 1e-12
+      && Math.abs(this.rootDeltaQuaternion.w) > 1 - 1e-12
+    ) {
+      return
+    }
+
+    for (const resource of this.bodies) {
+      if (!resource)
+        continue
+
+      this.readBodyTransform(resource.body, this.temporaryMatrixA)
+      this.writeBodyTransform(resource, this.temporaryMatrixA.premultiply(delta))
+      // Bullet derives a kinematic body's velocity from its previous
+      // transform. Resetting it keeps the jump from reading as a violent push.
+      resource.body.setCenterOfMassTransform(this.temporaryAmmoTransform)
+
+      if (resource.physicsMode !== Pmx.RigidBody.PhysicsMode.FollowBone) {
+        this.rotateBodyVelocity(resource.body.getLinearVelocity(), resource.body, false)
+        this.rotateBodyVelocity(resource.body.getAngularVelocity(), resource.body, true)
+      }
+    }
+  }
+
   private getBodyOffsetFromBindPose(
     boneIndex: number,
     shapeModelTransform: Matrix4,
@@ -639,6 +687,25 @@ export class MmdAmmoPhysicsModel {
       resource.body.getCollisionFlags() & ~CF_KINEMATIC_OBJECT,
     )
     resource.body.activate(true)
+  }
+
+  private rotateBodyVelocity(
+    velocity: Ammo.btVector3,
+    body: Ammo.btRigidBody,
+    angular: boolean,
+  ) {
+    this.temporaryVelocity
+      .set(velocity.x(), velocity.y(), velocity.z())
+      .applyQuaternion(this.rootDeltaQuaternion)
+    this.temporaryAmmoVector.setValue(
+      this.temporaryVelocity.x,
+      this.temporaryVelocity.y,
+      this.temporaryVelocity.z,
+    )
+    if (angular)
+      body.setAngularVelocity(this.temporaryAmmoVector)
+    else
+      body.setLinearVelocity(this.temporaryAmmoVector)
   }
 
   private setConstraintLimits(
