@@ -20,7 +20,7 @@ export default defineConfig({
     },
     onlyBundle: ['ammojs-typed'],
   },
-  dts: { build: true },
+  dts: { tsc: { build: true } },
   entry: './src/index.ts',
   fixedExtension: false,
   minify: true,

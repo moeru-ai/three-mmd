@@ -2,7 +2,7 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   deps: { dts: { alwaysBundle: [/^babylon-mmd\//] } },
-  dts: { build: true },
+  dts: { tsc: { build: true } },
   entry: {
     'index': './src/index.ts',
     'materials/index': './src/materials/index.ts',

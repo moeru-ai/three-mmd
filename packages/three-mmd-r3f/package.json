@@ -43,9 +43,9 @@
   "peerDependencies": {
     "@react-three/fiber": "^9.3.0",
     "@types/react": "^19.1.11",
-    "@types/three": "^0.179.0",
+    "@types/three": ">=0.187.0",
     "react": "^19.1.1",
-    "three": "^0.179.0"
+    "three": ">=0.187.0"
   },
   "dependencies": {
     "@moeru/three-mmd": "workspace:^",
