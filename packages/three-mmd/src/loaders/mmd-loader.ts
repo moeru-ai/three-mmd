@@ -16,7 +16,7 @@ import { FileLoader, Loader, LoaderUtils, SkinnedMesh } from 'three'
 import { installMMDMaterialBindings } from '../materials/bindings'
 import { extractModelExtension } from '../utils/_extract-model-extension'
 import { buildBones } from '../utils/build-bones'
-import { buildGeometry } from '../utils/build-geometry'
+import { buildGeometry, installMMDMorphTargets } from '../utils/build-geometry'
 import { buildMaterial } from '../utils/build-material'
 import { MMD } from '../utils/mmd'
 import { postParseProcessing } from '../utils/post-parse'
@@ -143,6 +143,7 @@ export class MMDLoader extends Loader<MMD> {
     const geometry = buildGeometry(pmx)
     const materials = buildMaterial(pmx, geometry, resourcePath, this.manager, materialType)
     const rawMesh = new SkinnedMesh(geometry, materials)
+    installMMDMorphTargets(pmx, rawMesh)
     const skinnedMesh = buildBones(pmx, rawMesh)
     installMMDMaterialBindings(skinnedMesh)
 

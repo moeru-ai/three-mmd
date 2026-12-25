@@ -33,15 +33,17 @@ export class MMDMaterialMorphs {
   constructor(pmx: PmxObject, mesh: SkinnedMesh) {
     this.mesh = mesh
     this.pmxMaterials = pmx.materials
+    const morphIndexMap = mesh.geometry?.userData?.mmdMorphIndexMap as number[] | undefined
+    const resolve = (pmxIndex: number): number => morphIndexMap?.[pmxIndex] ?? pmxIndex
     pmx.morphs.forEach((morph, index) => {
       if (morph.type === Pmx.Morph.Type.MaterialMorph) {
-        this.contributions.push({ contribution: { morph: index, ratio: 1 }, morph })
+        this.contributions.push({ contribution: { morph: resolve(index), ratio: 1 }, morph })
       }
       else if (morph.type === Pmx.Morph.Type.GroupMorph) {
         morph.indices.forEach((child, position) => {
           const target = pmx.morphs[child]
           if (target?.type === Pmx.Morph.Type.MaterialMorph)
-            this.contributions.push({ contribution: { morph: index, ratio: morph.ratios[position] }, morph: target })
+            this.contributions.push({ contribution: { morph: resolve(index), ratio: morph.ratios[position] }, morph: target })
         })
       }
     })

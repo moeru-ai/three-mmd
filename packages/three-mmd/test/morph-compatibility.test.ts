@@ -8,7 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 
 import { buildAnimation } from '../src/utils/build-animation'
-import { buildGeometry } from '../src/utils/build-geometry'
+import { buildGeometry, installMMDMorphTargets } from '../src/utils/build-geometry'
 
 const morphBase = (name: string) => ({
   category: PmxObject.Morph.Category.Other,
@@ -136,46 +136,65 @@ describe('three-stdlib morph compatibility', () => {
     groupMorph('large', [1], [2]),
   ]
 
-  it('keeps every PMX morph in source order with absolute position targets', () => {
+  // Vertex-bearing morphs (pmx order): vertex, group, negative, large.
+  // Influence indices: vertex 0, group 1, negative 2, large 3,
+  // then bone 4, material 5, uv 6.
+  const influenceIndexMap = [4, 0, 5, 1, 6, 2, 3]
+
+  it('stores only vertex-bearing morphs as relative deltas', () => {
     const geometry = buildGeometry(createPmx(morphs))
     const targets = geometry.morphAttributes.position
 
-    expect(geometry.morphTargetsRelative).toBe(false)
-    expect(targets?.map(target => target.name)).toEqual(morphs.map(morph => morph.name))
+    expect(geometry.morphTargetsRelative).toBe(true)
+    expect(targets?.map(target => target.name)).toEqual(['vertex', 'group', 'negative', 'large'])
     expect(targets?.map(target => Array.from(target.array))).toEqual([
-      [1, 2, 3],
-      [3, 2, 3],
-      [1, 2, 3],
-      [2, 2, 3],
-      [1, 2, 3],
-      [0, 2, 3],
-      [5, 2, 3],
+      [2, 0, 0],
+      [1, 0, 0],
+      [-1, 0, 0],
+      [4, 0, 0],
+    ])
+    expect(geometry.userData.mmdMorphIndexMap).toEqual(influenceIndexMap)
+    expect(geometry.userData.mmdNonVertexMorphs).toEqual([
+      { name: 'bone', pmxIndex: 0 },
+      { name: 'material', pmxIndex: 2 },
+      { name: 'uv', pmxIndex: 4 },
     ])
   })
 
-  it('uses PMX source indices in the Three.js morph dictionary', () => {
+  it('installs every PMX morph into the dictionary and influences', () => {
+    const pmx = createPmx(morphs)
     const mesh = new SkinnedMesh(
-      buildGeometry(createPmx(morphs)),
+      buildGeometry(pmx),
       new MeshBasicMaterial(),
     )
 
+    installMMDMorphTargets(pmx, mesh)
+
     expect(mesh.morphTargetDictionary).toEqual({
-      bone: 0,
-      group: 3,
-      large: 6,
-      material: 2,
-      negative: 5,
-      uv: 4,
-      vertex: 1,
+      bone: 4,
+      group: 1,
+      large: 3,
+      material: 5,
+      negative: 2,
+      uv: 6,
+      vertex: 0,
     })
     expect(mesh.morphTargetInfluences).toEqual([0, 0, 0, 0, 0, 0, 0])
+    expect(mesh.morphTargetInfluences).toHaveLength(pmx.morphs.length)
+
+    // Re-installing preserves weights instead of resetting them.
+    mesh.morphTargetInfluences![6] = 0.5
+    installMMDMorphTargets(pmx, mesh)
+    expect(mesh.morphTargetInfluences![6]).toBe(0.5)
   })
 
   it('keeps VMD tracks for unsupported morph types', () => {
+    const pmx = createPmx(morphs)
     const mesh = new SkinnedMesh(
-      buildGeometry(createPmx(morphs)),
+      buildGeometry(pmx),
       new MeshBasicMaterial(),
     )
+    installMMDMorphTargets(pmx, mesh)
     mesh.bind(new Skeleton([]))
 
     const clip = buildAnimation(
@@ -184,7 +203,7 @@ describe('three-stdlib morph compatibility', () => {
     )
 
     expect(clip.tracks.map(track => track.name)).toEqual(
-      morphs.map((_, index) => `.morphTargetInfluences[${index}]`),
+      morphs.map((_, index) => `.morphTargetInfluences[${influenceIndexMap[index]}]`),
     )
   })
 

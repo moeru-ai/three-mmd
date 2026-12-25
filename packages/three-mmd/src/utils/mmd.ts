@@ -10,6 +10,8 @@ import { MMDMaterialMorphs } from '../materials/morph-controller'
 import { GrantSolver } from '../physics/grant-solver'
 import { MMDIKSolver } from '../physics/mmd-ik-solver'
 import { MMDBoneMorphs } from './bone-morphs'
+import { installMMDMorphTargets } from './build-geometry'
+import { MMDUvMorphs } from './uv-morphs'
 
 export interface MMDUpdateOptions {
   grant?: boolean
@@ -105,13 +107,16 @@ export class MMD {
   private ikRotations: Quaternion[]
   private readonly materialMorphs: MMDMaterialMorphs
   private readonly normalizedIkBoneIndicesByName = new Map<string, number>()
+  private readonly uvMorphs: MMDUvMorphs
 
   constructor(pmx: PmxObject, mesh: SkinnedMesh) {
     this.pmx = pmx
     this.mesh = mesh
     this.scale = 1
+    installMMDMorphTargets(pmx, mesh)
     this.materialMorphs = new MMDMaterialMorphs(pmx, mesh)
     this.boneMorphs = new MMDBoneMorphs(pmx, mesh)
+    this.uvMorphs = new MMDUvMorphs(pmx, mesh)
     this.ikRotations = pmx.bones.map(() => new Quaternion())
     this.ikSolver = new MMDIKSolver(mesh, pmx, this.ikRotations)
     this.grantSolver = new GrantSolver(mesh, pmx, this.ikRotations)
@@ -150,6 +155,7 @@ export class MMD {
   /** Restores unchanged solver output, captures the input, and evaluates pre-physics bones. */
   public beforePhysics(options: MMDUpdateOptions = {}) {
     this.materialMorphs.update()
+    this.uvMorphs.update()
     this.restoreAxisLimitInputs()
     this.boneMorphs.restore()
     this.grantSolver.beginFrame()

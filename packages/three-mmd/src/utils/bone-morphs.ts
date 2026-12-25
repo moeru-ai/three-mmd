@@ -35,15 +35,17 @@ export class MMDBoneMorphs {
 
   constructor(pmx: PmxObject, mesh: SkinnedMesh) {
     this.mesh = mesh
+    const morphIndexMap = mesh.geometry?.userData?.mmdMorphIndexMap as number[] | undefined
+    const resolve = (pmxIndex: number): number => morphIndexMap?.[pmxIndex] ?? pmxIndex
     pmx.morphs.forEach((morph, index) => {
       if (morph.type === Pmx.Morph.Type.BoneMorph) {
-        this.contributions.push({ morph, ratio: 1, source: index })
+        this.contributions.push({ morph, ratio: 1, source: resolve(index) })
       }
       else if (morph.type === Pmx.Morph.Type.GroupMorph) {
         morph.indices.forEach((child, position) => {
           const target = pmx.morphs[child]
           if (target?.type === Pmx.Morph.Type.BoneMorph)
-            this.contributions.push({ morph: target, ratio: morph.ratios[position], source: index })
+            this.contributions.push({ morph: target, ratio: morph.ratios[position], source: resolve(index) })
         })
       }
     })

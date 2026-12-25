@@ -1,5 +1,56 @@
+import type { SkinnedMesh } from 'three'
+
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 import { BufferAttribute, BufferGeometry } from 'three'
+
+/**
+ * Ensures every PMX morph has a slot in `morphTargetDictionary` /
+ * `morphTargetInfluences`, even though only vertex-bearing morphs get a GPU
+ * position target (`geometry.morphAttributes.position`). Vertex-bearing
+ * morphs keep indices `0 .. K-1`; non-vertex morphs follow at `K .. N-1`.
+ * Safe because Three.js loops over the geometry morph attributes, not over
+ * `morphTargetInfluences.length`. No-op when already installed.
+ */
+export const installMMDMorphTargets = (pmx: PmxObject, mesh: SkinnedMesh): void => {
+  const morphCount = pmx.morphs.length
+  if (morphCount === 0)
+    return
+
+  const geometry = mesh.geometry as BufferGeometry | undefined
+  const indexMap = geometry?.userData?.mmdMorphIndexMap as number[] | undefined
+  const resolve = (pmxIndex: number): number => indexMap?.[pmxIndex] ?? pmxIndex
+
+  const dictionary: Record<string, number> = {}
+  pmx.morphs.forEach((morph, pmxIndex) => {
+    dictionary[morph.name] = resolve(pmxIndex)
+  })
+
+  const influences = mesh.morphTargetInfluences
+  const existingDictionary = mesh.morphTargetDictionary
+  if (
+    influences !== undefined
+    && influences.length >= morphCount
+    && existingDictionary !== undefined
+    && Object.entries(dictionary).every(([name, index]) => existingDictionary[name] === index)
+  ) {
+    return
+  }
+
+  const gpuMorphCount = geometry?.morphAttributes.position?.length ?? 0
+  const nextInfluences = Array.from<number>({ length: morphCount }).fill(0)
+  pmx.morphs.forEach((morph, pmxIndex) => {
+    const influenceIndex = resolve(pmxIndex)
+    let previousIndex: number | undefined
+    if (indexMap !== undefined)
+      previousIndex = influenceIndex < gpuMorphCount ? influenceIndex : undefined
+    else
+      previousIndex = existingDictionary?.[morph.name] ?? pmxIndex
+    nextInfluences[influenceIndex] = previousIndex !== undefined ? (influences?.[previousIndex] ?? 0) : 0
+  })
+
+  mesh.morphTargetInfluences = nextInfluences
+  mesh.morphTargetDictionary = dictionary
+}
 
 export const buildGeometry = (pmx: PmxObject): BufferGeometry => {
   const geometry = new BufferGeometry()
@@ -88,35 +139,23 @@ export const buildGeometry = (pmx: PmxObject): BufferGeometry => {
     faceIndex += material.indexCount
   }
 
-  // Morph targets
-  // const morphTargets: { name: string }[] = []
-  const morphPositions: BufferAttribute[] = []
+  // Morph targets: only vertex-deforming morphs get a GPU position target,
+  // stored as deltas (`morphTargetsRelative`). Bone, material and UV morphs
+  // are evaluated by the MMD runtime from `morphTargetInfluences` slots that
+  // `installMMDMorphTargets` appends after the GPU targets.
+  const morphCount = pmx.morphs.length
+  const vertexBearing = Array.from<boolean>({ length: morphCount }).fill(false)
 
-  const updateAttributes = (
-    attribute: BufferAttribute,
-    morph: PmxObject.Morph.VertexMorph,
-    ratio: number,
-  ) => {
-    for (let i = 0; i < morph.indices.length; i++) {
-      const index = morph.indices[i]
-      attribute.array[index * 3 + 0] += morph.positions[i * 3 + 0] * ratio
-      attribute.array[index * 3 + 1] += morph.positions[i * 3 + 1] * ratio
-      attribute.array[index * 3 + 2] += morph.positions[i * 3 + 2] * ratio
+  pmx.morphs.forEach((morph, morphIndex) => {
+    if (morph.type === PmxObject.Morph.Type.VertexMorph) {
+      vertexBearing[morphIndex] = morph.indices.length > 0
     }
-  }
-
-  for (const morph of pmx.morphs) {
-    // Keep every PMX morph in source order so Three.js numeric morph indices
-    // match three-stdlib, even when this loader cannot evaluate the morph yet.
-    const attribute = new BufferAttribute(positions.slice(), 3)
-    attribute.name = morph.name
-
-    if (morph.type === PmxObject.Morph.Type.GroupMorph) {
+    else if (morph.type === PmxObject.Morph.Type.GroupMorph) {
       for (let i = 0; i < morph.indices.length; i++) {
         const targetIndex = morph.indices[i]
         const ratio = morph.ratios[i]
 
-        if (targetIndex < 0 || targetIndex >= pmx.morphs.length) {
+        if (targetIndex < 0 || targetIndex >= morphCount) {
           console.warn(`buildGeometry: Group morph "${morph.name}" references invalid morph index ${targetIndex}; skipping.`)
           continue
         }
@@ -130,28 +169,82 @@ export const buildGeometry = (pmx: PmxObject): BufferGeometry => {
           continue
         }
 
-        if (targetMorph.type === PmxObject.Morph.Type.VertexMorph) {
-          updateAttributes(attribute, targetMorph, ratio)
+        if (
+          targetMorph.type === PmxObject.Morph.Type.VertexMorph
+          && targetMorph.indices.length > 0
+          && ratio !== 0
+        ) {
+          vertexBearing[morphIndex] = true
         }
+      }
+    }
+  })
+
+  // Vertex-bearing morphs take influence indices 0..K-1 (PMX order);
+  // every other morph follows at K..N-1 (PMX order).
+  const mmdMorphIndexMap = Array.from<number>({ length: morphCount }).fill(0)
+  let nextVertexIndex = 0
+  for (let morphIndex = 0; morphIndex < morphCount; morphIndex++) {
+    if (vertexBearing[morphIndex])
+      mmdMorphIndexMap[morphIndex] = nextVertexIndex++
+  }
+  let nextNonVertexIndex = nextVertexIndex
+  for (let morphIndex = 0; morphIndex < morphCount; morphIndex++) {
+    if (!vertexBearing[morphIndex])
+      mmdMorphIndexMap[morphIndex] = nextNonVertexIndex++
+  }
+
+  const nonVertexMorphs = pmx.morphs.flatMap((morph, pmxIndex) => vertexBearing[pmxIndex]
+    ? []
+    : [{ name: morph.name, pmxIndex }])
+  geometry.userData.mmdMorphIndexMap = mmdMorphIndexMap
+  geometry.userData.mmdNonVertexMorphs = nonVertexMorphs
+
+  const updateAttributes = (
+    attribute: BufferAttribute,
+    morph: PmxObject.Morph.VertexMorph,
+    ratio: number,
+  ) => {
+    for (let i = 0; i < morph.indices.length; i++) {
+      const index = morph.indices[i]
+      if (index < 0 || index >= vertexCount)
+        continue
+      attribute.array[index * 3 + 0] += morph.positions[i * 3 + 0] * ratio
+      attribute.array[index * 3 + 1] += morph.positions[i * 3 + 1] * ratio
+      attribute.array[index * 3 + 2] += morph.positions[i * 3 + 2] * ratio
+    }
+  }
+
+  const morphPositions: BufferAttribute[] = []
+  pmx.morphs.forEach((morph, morphIndex) => {
+    if (!vertexBearing[morphIndex])
+      return
+
+    const attribute = new BufferAttribute(new Float32Array(vertexCount * 3), 3)
+    attribute.name = morph.name
+
+    if (morph.type === PmxObject.Morph.Type.GroupMorph) {
+      for (let i = 0; i < morph.indices.length; i++) {
+        const targetIndex = morph.indices[i]
+
+        if (targetIndex < 0 || targetIndex >= morphCount)
+          continue
+
+        const targetMorph = pmx.morphs[targetIndex]
+        if (targetMorph.type === PmxObject.Morph.Type.VertexMorph)
+          updateAttributes(attribute, targetMorph, morph.ratios[i])
       }
     }
     else if (morph.type === PmxObject.Morph.Type.VertexMorph) {
       updateAttributes(attribute, morph, 1.0)
     }
-    // Bone and material morphs are evaluated by the MMD runtime from these
-    // weights. TODO: UV and additional-UV morphs in the material shader, and
-    // PMX 2.1 flip/impulse morphs. Their slots remain no-op position targets.
 
     morphPositions.push(attribute)
-  }
+  })
 
-  if (morphPositions.length > 0) {
+  if (morphPositions.length > 0)
     geometry.morphAttributes.position = morphPositions
-    // geometry.morphTargets = morphTargets
-    // TODO: Once a runtime morph controller owns non-vertex weights, remove
-    // their GPU placeholder targets and evaluate a relative/sparse layout.
-    geometry.morphTargetsRelative = false
-  }
+  geometry.morphTargetsRelative = true
 
   geometry.computeBoundingSphere()
 
