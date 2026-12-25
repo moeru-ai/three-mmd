@@ -1,3 +1,7 @@
 interface:
   display_name: "Research"
-  short_description: "Research from high-trust sources"
+  short_description: "Cited research from primary sources"
+  default_prompt: "Use $research to investigate this question."
+
+policy:
+  allow_implicit_invocation: true

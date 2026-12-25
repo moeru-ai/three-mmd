@@ -1,0 +1,7 @@
+interface:
+  display_name: "Orchestrate"
+  short_description: "Lead a task with playbooks and cheap workers"
+  default_prompt: "Use $kwaa-orchestrate to lead this task."
+
+policy:
+  allow_implicit_invocation: true

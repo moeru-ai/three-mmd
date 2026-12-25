@@ -1,0 +1,7 @@
+interface:
+  display_name: "Writing"
+  short_description: "Plain prose without AI tells, for people and agents"
+  default_prompt: "Use $writing to edit this document."
+
+policy:
+  allow_implicit_invocation: true

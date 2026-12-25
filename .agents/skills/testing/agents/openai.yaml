@@ -1,0 +1,7 @@
+interface:
+  display_name: "Testing"
+  short_description: "Tight feedback loops, test-first slices, and diagnosis"
+  default_prompt: "Use $testing to build a loop that goes red on this bug."
+
+policy:
+  allow_implicit_invocation: true

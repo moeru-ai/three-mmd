@@ -1,0 +1,7 @@
+interface:
+  display_name: "kwaa Rust"
+  short_description: "kwaa's Rust code and project setup rules"
+  default_prompt: "Use $kwaa-rust to write, review, or set up this Rust project."
+
+policy:
+  allow_implicit_invocation: true

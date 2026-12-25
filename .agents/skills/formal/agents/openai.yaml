@@ -1,0 +1,7 @@
+interface:
+  display_name: "Formal verification"
+  short_description: "Prove a property holds in every case in scope"
+  default_prompt: "Use $formal to prove the key invariant of this code."
+
+policy:
+  allow_implicit_invocation: true

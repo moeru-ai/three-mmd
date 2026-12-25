@@ -1,0 +1,7 @@
+interface:
+  display_name: "Design"
+  short_description: "Deep modules, sketches, ablation, and domain language"
+  default_prompt: "Use $design to sketch this change before code."
+
+policy:
+  allow_implicit_invocation: true

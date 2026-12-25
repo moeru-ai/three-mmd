@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tickets"
+  short_description: "Track work as local Markdown tickets"
+  default_prompt: "Use $kwaa-tickets to break this work into local tickets."
+
+policy:
+  allow_implicit_invocation: true

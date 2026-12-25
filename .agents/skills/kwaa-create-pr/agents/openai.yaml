@@ -1,0 +1,7 @@
+interface:
+  display_name: "kwaa create PR"
+  short_description: "Open an evidence-based PR and drive it to mergeable"
+  default_prompt: "Use $kwaa-create-pr to open a PR for this branch."
+
+policy:
+  allow_implicit_invocation: true

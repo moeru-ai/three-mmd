@@ -1,0 +1,7 @@
+interface:
+  display_name: "kwaa TypeScript"
+  short_description: "kwaa's TypeScript code and project setup rules"
+  default_prompt: "Use $kwaa-typescript to write, review, or set up this TypeScript project."
+
+policy:
+  allow_implicit_invocation: true

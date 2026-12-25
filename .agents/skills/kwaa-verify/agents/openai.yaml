@@ -1,0 +1,7 @@
+interface:
+  display_name: "Verify"
+  short_description: "Gate, review, and record evidence before landing"
+  default_prompt: "Use $kwaa-verify to decide whether this change may land."
+
+policy:
+  allow_implicit_invocation: true
