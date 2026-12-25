@@ -27,10 +27,12 @@ export class MMDMaterialMorphs {
   private readonly contributions: { contribution: Contribution, morph: MaterialMorph }[] = []
   private readonly materialIndices = new Set<number>()
   private readonly mesh: SkinnedMesh
+  private readonly pmxMaterials: readonly PmxObject.Material[]
   private previous: number[] | undefined
 
   constructor(pmx: PmxObject, mesh: SkinnedMesh) {
     this.mesh = mesh
+    this.pmxMaterials = pmx.materials
     pmx.morphs.forEach((morph, index) => {
       if (morph.type === Pmx.Morph.Type.MaterialMorph) {
         this.contributions.push({ contribution: { morph: index, ratio: 1 }, morph })
@@ -104,12 +106,27 @@ export class MMDMaterialMorphs {
     let base = this.bases.get(index)
     if (base === undefined) {
       const source = material as MMDMaterial & Parameters<typeof createMMDMaterialEvaluatedState>[0]
-      base = createMMDMaterialEvaluatedState(source)
+      const pmxMaterial = this.pmxMaterials[index]
+      const edgeVisible = typeof pmxMaterial?.flag === 'number'
+        ? (pmxMaterial.flag & Pmx.Material.Flag.EnabledToonEdge) !== 0
+        : undefined
+      base = createMMDMaterialEvaluatedState({
+        ambient: source.ambient,
+        color: source.color,
+        edgeVisible,
+        opacity: source.opacity,
+        shininess: source.shininess,
+        specular: source.specular,
+        userData: source.userData,
+      })
       this.bases.set(index, base)
     }
     return createMMDMaterialEvaluatedState({
       ambient: base.ambient,
       color: base.diffuse,
+      edgeColor: base.edgeColor,
+      edgeSize: base.edgeSize,
+      edgeVisible: base.edgeVisible,
       opacity: base.opacity,
       shininess: base.shininess,
       specular: base.specular,

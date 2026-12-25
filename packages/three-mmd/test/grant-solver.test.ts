@@ -188,6 +188,35 @@ describe('grantSolver', () => {
     closeTo(bones[1].quaternion.angleTo(expected), 0)
   })
 
+  it('does not leak the previous frame when reused scratch state is overwritten', () => {
+    const specs = [
+      { position: [2, 0, 0] as [number, number, number] },
+      {
+        appendTransform: { parentIndex: 0, ratio: 1 },
+        flag: rotateFlag | moveFlag,
+        position: [4, 0, 0] as [number, number, number],
+      },
+    ]
+    const { bones, mesh } = createMesh(specs)
+    const solver = new GrantSolver(mesh, createPmx(specs))
+    bones[0].quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+    bones[0].position.x = 5
+    mesh.updateMatrixWorld(true)
+
+    solver.update()
+    const rotated = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+    closeTo(bones[1].quaternion.angleTo(rotated), 0)
+    closeTo(bones[1].position.x, 7)
+
+    bones[0].quaternion.identity()
+    bones[0].position.x = 2
+    mesh.updateMatrixWorld(true)
+    solver.update()
+
+    closeTo(bones[1].quaternion.angleTo(new Quaternion()), 0)
+    closeTo(bones[1].position.x, 4)
+  })
+
   it('rejects an invalid append source index', () => {
     const specs = [
       {},

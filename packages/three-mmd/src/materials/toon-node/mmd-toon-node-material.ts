@@ -41,6 +41,7 @@ import {
 import { MeshPhongNodeMaterial, PhongLightingModel } from 'three/webgpu'
 
 import { copyMMDAlpha, updateMMDAlpha } from '../alpha'
+import { applyMMDMaterialOutlineParameters } from '../morph'
 import { geometryHasSdef, hasSdef, installSdefShadows, setupSdefPosition } from './sdef'
 
 type N = any
@@ -156,6 +157,7 @@ export class MMDToonNodeMaterial extends MeshPhongNodeMaterial implements MMDMat
     this.sphereTextureAdditiveColor.copy(state.sphereTextureAdditiveColor)
     this.toonTextureMultiplicativeColor.copy(state.toonTextureMultiplicativeColor)
     this.toonTextureAdditiveColor.copy(state.toonTextureAdditiveColor)
+    applyMMDMaterialOutlineParameters(this, state)
     this.updateAlpha()
   }
 

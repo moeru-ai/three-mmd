@@ -18,6 +18,12 @@ export type MMDMaterialConstructor = new (parameters?: MMDMaterialParameters) =>
 export interface MMDMaterialEvaluatedState {
   ambient: Color
   diffuse: Color
+  /** RGBA edge (outline) color; the alpha channel is the outline alpha. */
+  edgeColor: Vector4
+  /** Raw PMX edge size, before the `/ 300` scaling applied to outline parameters. */
+  edgeSize: number
+  /** Whether the base material's outline is enabled, before `edgeSize` is considered. */
+  edgeVisible: boolean
   opacity: number
   shininess: number
   specular: Color

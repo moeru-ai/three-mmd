@@ -92,6 +92,7 @@ export class MMD {
   public scale: number
 
   private readonly animationControlledIKBones = new Map<number, boolean>()
+  private animationControlledVisible: boolean | undefined
   private animationPose?: { position: Vector3, rotation: Quaternion }[]
   private readonly axisLimitedBones: AxisLimitedBone[]
   private axisLimitsApplied = false
@@ -251,6 +252,8 @@ export class MMD {
   public updateAnimation(mixer?: AnimationMixer) {
     this.currentAnimationIKStates.clear()
     this.currentAnimationIKWeights.clear()
+    let animationVisible: boolean | undefined
+    let animationVisibleWeight = -1
 
     if (mixer != null) {
       const animationActions = getActiveActions(mixer)
@@ -267,6 +270,12 @@ export class MMD {
         const frameIndex = getPropertyFrameIndex(propertyTrack, action.time)
         if (frameIndex < 0)
           continue
+
+        const visible = propertyTrack.visible?.[frameIndex]
+        if (visible != null && weight > animationVisibleWeight) {
+          animationVisibleWeight = weight
+          animationVisible = visible
+        }
 
         for (let i = 0; i < propertyTrack.ikBoneNames.length; i++) {
           const ikBoneName = propertyTrack.ikBoneNames[i]
@@ -303,6 +312,15 @@ export class MMD {
       if (this.ikSolver.isEnabled(boneIndex) !== enabled)
         this.ikSolver.setEnabled(boneIndex, enabled)
       this.animationControlledIKBones.delete(boneIndex)
+    }
+
+    if (animationVisible !== undefined) {
+      this.animationControlledVisible ??= this.mesh.visible
+      this.mesh.visible = animationVisible
+    }
+    else if (this.animationControlledVisible !== undefined) {
+      this.mesh.visible = this.animationControlledVisible
+      this.animationControlledVisible = undefined
     }
   }
 

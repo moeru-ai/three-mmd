@@ -21,6 +21,8 @@ export interface MMDPropertyTrackData {
   ikBoneNames: string[]
   /** State arrays are indexed as [ikBoneIndex][frameIndex]. */
   ikStates: boolean[][]
+  /** Model visibility per frame, indexed as [frameIndex] alongside `frameNumbers`. */
+  visible?: boolean[]
 }
 
 class AnimationBuilder {
@@ -274,12 +276,15 @@ class AnimationBuilder {
       }
     }
 
-    if (ikBoneNames.length === 0)
+    const hasVisible = frames.some(propertyKeyFrame => typeof propertyKeyFrame.visible === 'boolean')
+    if (ikBoneNames.length === 0 && !hasVisible)
       return undefined
 
     const currentStates = Array.from({ length: ikBoneNames.length }).fill(false) as boolean[]
     const frameNumbers: number[] = []
     const ikStates = ikBoneNames.map(() => [] as boolean[])
+    const visible: boolean[] = []
+    let currentVisible = true
 
     for (const propertyKeyFrame of frames) {
       frameNumbers.push(propertyKeyFrame.frameNumber)
@@ -288,9 +293,14 @@ class AnimationBuilder {
       }
       for (let i = 0; i < currentStates.length; i++)
         ikStates[i].push(currentStates[i])
+      if (typeof propertyKeyFrame.visible === 'boolean')
+        currentVisible = propertyKeyFrame.visible
+      visible.push(currentVisible)
     }
 
-    return { frameNumbers, ikBoneNames, ikStates }
+    return hasVisible
+      ? { frameNumbers, ikBoneNames, ikStates, visible }
+      : { frameNumbers, ikBoneNames, ikStates }
   }
 
   /**

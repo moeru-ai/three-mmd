@@ -139,9 +139,107 @@ describe('mmd property animation', () => {
       frameNumbers: [0, 15, 30],
       ikBoneNames: ['left', 'right'],
       ikStates: [[true, true, true], [true, true, false]],
+      visible: [true, true, true],
     })
     expect(clip.duration).toBeCloseTo(31 / 30)
     expect((clip.clone().userData as MMDAnimationUserData).propertyTrack).toEqual(propertyTrack)
+  })
+
+  it('builds a property track for visibility-only key frames', () => {
+    const clip = buildAnimation(createVmd([
+      { frameNumber: 30, ikStates: [], visible: false },
+      { frameNumber: 0, ikStates: [], visible: true },
+      { frameNumber: 60, ikStates: [], visible: true },
+    ]), mesh)
+
+    const propertyTrack = (clip.userData as MMDAnimationUserData).propertyTrack
+    expect(propertyTrack).toEqual({
+      frameNumbers: [0, 30, 60],
+      ikBoneNames: [],
+      ikStates: [],
+      visible: [true, false, true],
+    })
+    expect(clip.duration).toBeCloseTo(61 / 30)
+  })
+
+  it('carries the last visibility forward to later property frames', () => {
+    const clip = buildAnimation(createVmd([
+      { frameNumber: 0, ikStates: [['ik', true]], visible: false },
+      { frameNumber: 30, ikStates: [['ik', false]], visible: true },
+    ]), mesh)
+
+    expect((clip.userData as MMDAnimationUserData).propertyTrack).toEqual({
+      frameNumbers: [0, 30],
+      ikBoneNames: ['ik'],
+      ikStates: [[true, false]],
+      visible: [false, true],
+    })
+  })
+
+  it('applies animated visibility and restores the base visibility when the action stops', () => {
+    const mmd = createIkMmd()
+    mmd.mesh.visible = false
+    const clip = new AnimationClip('property', 2, [])
+    clip.userData = {
+      propertyTrack: {
+        frameNumbers: [0, 30],
+        ikBoneNames: [],
+        ikStates: [],
+        visible: [true, false],
+      },
+    }
+    const mixer = new AnimationMixer(mmd.mesh)
+    const action = mixer.clipAction(clip).play()
+
+    mmd.updateWithMixer(0, mixer, { grant: false, physics: false })
+    expect(mmd.mesh.visible).toBe(true)
+
+    mmd.updateWithMixer(1, mixer, { grant: false, physics: false })
+    expect(mmd.mesh.visible).toBe(false)
+
+    action.stop()
+    mixer.clipAction(new AnimationClip('plain', 1, [])).play()
+    mmd.updateWithMixer(0, mixer, { grant: false, physics: false })
+    expect(mmd.mesh.visible).toBe(false)
+  })
+
+  it('restores visibility when an animation manager removes the MMD', () => {
+    const mmd = createIkMmd()
+    const clip = new AnimationClip('property', 1, [])
+    clip.userData = {
+      propertyTrack: {
+        frameNumbers: [0],
+        ikBoneNames: [],
+        ikStates: [],
+        visible: [false],
+      },
+    }
+    const manager = new MMDAnimationManager()
+    manager.add(mmd, { animation: clip })
+
+    manager.update(0, { grant: false, physics: false })
+    expect(mmd.mesh.visible).toBe(false)
+
+    manager.remove(mmd)
+    expect(mmd.mesh.visible).toBe(true)
+  })
+
+  it('applies visibility from the highest-weight active action', () => {
+    const mmd = createIkMmd()
+    const lowClip = new AnimationClip('low', 1, [])
+    lowClip.userData = {
+      propertyTrack: { frameNumbers: [0], ikBoneNames: [], ikStates: [], visible: [false] },
+    }
+    const highClip = new AnimationClip('high', 1, [])
+    highClip.userData = {
+      propertyTrack: { frameNumbers: [0], ikBoneNames: [], ikStates: [], visible: [true] },
+    }
+    const mixer = new AnimationMixer(mmd.mesh)
+    mixer.clipAction(lowClip).setEffectiveWeight(0.25).play()
+    mixer.clipAction(highClip).setEffectiveWeight(0.75).play()
+
+    mmd.updateWithMixer(0, mixer, { grant: false, physics: false })
+    expect(mmd.mesh.visible).toBe(true)
   })
 
   it('keeps a frame-zero property-only clip playable', () => {

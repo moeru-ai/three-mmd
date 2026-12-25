@@ -34,7 +34,9 @@ export class GrantSolver {
   private readonly entriesByIndex: Array<GrantEntry | undefined>
   private readonly identityQuaternion = new Quaternion()
   private readonly ikRotations: readonly Quaternion[]
+  private readonly positionOffset = new Vector3()
   private readonly restPositions: Vector3[]
+  private readonly rotation = new Quaternion()
   private readonly skinMatrix = new Matrix4()
   private readonly sourceRotation = new Quaternion()
   private readonly worldPosition = new Vector3()
@@ -170,8 +172,8 @@ export class GrantSolver {
 
     const bones = this.mesh.skeleton.bones
     const bone = bones[entry.index]
-    const positionOffset = bone.position.clone().sub(this.restPositions[entry.index])
-    const rotation = bone.quaternion.clone()
+    const positionOffset = this.positionOffset.copy(bone.position).sub(this.restPositions[entry.index])
+    const rotation = this.rotation.copy(bone.quaternion)
 
     if (entry.affectRotation) {
       const sourceRotation = this.getSourceRotation(entry, bones)

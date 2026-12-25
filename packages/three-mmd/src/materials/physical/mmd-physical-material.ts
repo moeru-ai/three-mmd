@@ -3,6 +3,7 @@ import type { MMDMaterial, MMDMaterialEvaluatedState, MMDMaterialParameters } fr
 import { MeshPhysicalMaterial } from 'three'
 
 import { copyMMDAlpha, updateMMDAlpha } from '../alpha'
+import { applyMMDMaterialOutlineParameters } from '../morph'
 import { installSdefPatch } from '../sdef'
 
 /**
@@ -49,6 +50,7 @@ export class MMDPhysicalMaterial extends MeshPhysicalMaterial implements MMDMate
     this.color.copy(state.diffuse)
     this.opacity = state.opacity
     this.roughness = shininessToRoughness(state.shininess)
+    applyMMDMaterialOutlineParameters(this, state)
     this.updateAlpha()
   }
 

@@ -13,6 +13,7 @@ import { applyMMDMaterialMorph, createMMDMaterialEvaluatedState } from '../src/m
 import { MMDMaterialMorphs } from '../src/materials/morph-controller'
 import { MMDPhysicalMaterial } from '../src/materials/physical/mmd-physical-material'
 import { setSdefEnabled } from '../src/materials/sdef'
+import { MMDToonNodeMaterial } from '../src/materials/toon-node/mmd-toon-node-material'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
 import { buildGeometry } from '../src/utils/build-geometry'
 import { mapPmxToOutlineParameters } from '../src/utils/build-material'
@@ -36,6 +37,26 @@ const skinnedMesh = (materials: MMDToonMaterial[]): SkinnedMesh => {
   mesh.add(bone)
   mesh.bind(new Skeleton([bone]))
   return mesh
+}
+
+interface OutlineParametersForTest {
+  alpha: number
+  color: number[]
+  thickness: number
+  visible: boolean
+}
+
+const outlineOf = (material: { userData: Record<string, unknown> }): OutlineParametersForTest =>
+  material.userData.outlineParameters as OutlineParametersForTest
+
+const expectOutline = (material: { userData: Record<string, unknown> }, alpha: number, color: [number, number, number], thickness: number, visible: boolean) => {
+  const outline = outlineOf(material)
+  expect(outline.alpha).toBeCloseTo(alpha)
+  expect(outline.color[0]).toBeCloseTo(color[0])
+  expect(outline.color[1]).toBeCloseTo(color[1])
+  expect(outline.color[2]).toBeCloseTo(color[2])
+  expect(outline.thickness).toBeCloseTo(thickness)
+  expect(outline.visible).toBe(visible)
 }
 
 describe('mmd material backends', () => {
@@ -173,6 +194,110 @@ describe('mmd material backends', () => {
     expect(state.diffuse.toArray()).toEqual(expect.arrayContaining([expect.closeTo(0.7), 0.95, 1.2]))
     expect(state.opacity).toBeCloseTo(0.5)
     expect(state.textureAdditiveColor.x).toBeCloseTo(0.1)
+  })
+
+  it('evaluates edge morphs against the base outline parameters', () => {
+    const material = new MMDToonMaterial(parameters())
+    material.userData.outlineParameters = {
+      alpha: 0.5,
+      color: [0.1, 0.2, 0.3],
+      thickness: 1.5 / 300,
+      visible: true,
+    }
+    const state = createMMDMaterialEvaluatedState(material)
+
+    expect(state.edgeColor.toArray()).toEqual([0.1, 0.2, 0.3, 0.5])
+    expect(state.edgeSize).toBeCloseTo(1.5)
+    expect(state.edgeVisible).toBe(true)
+
+    applyMMDMaterialMorph(state, {
+      ambient: [1, 1, 1],
+      diffuse: [1, 1, 1, 1],
+      edgeColor: [2, 2, 2, 0.5],
+      edgeSize: 2,
+      shininess: 1,
+      specular: [1, 1, 1],
+      sphereTextureColor: [1, 1, 1, 1],
+      textureColor: [1, 1, 1, 1],
+      toonTextureColor: [1, 1, 1, 1],
+      type: 0,
+    } as unknown as PmxObject.Morph.MaterialMorph['elements'][number], 0.5)
+    material.applyMMDMaterialState(state)
+
+    expect(state.edgeColor.toArray()).toEqual(expect.arrayContaining([
+      expect.closeTo(0.15),
+      expect.closeTo(0.3),
+      expect.closeTo(0.45),
+      expect.closeTo(0.375),
+    ]))
+    expect(state.edgeSize).toBeCloseTo(2.25)
+    expectOutline(material, 0.375, [0.15, 0.3, 0.45], 2.25 / 300, true)
+  })
+
+  it('adds edge morph values and hides the outline at zero size', () => {
+    const material = new MMDToonMaterial(parameters())
+    material.userData.outlineParameters = {
+      alpha: 0.5,
+      color: [0.1, 0.2, 0.3],
+      thickness: 1.5 / 300,
+      visible: true,
+    }
+    const state = createMMDMaterialEvaluatedState(material)
+    const add = (edgeColor: number[], edgeSize: number) => ({
+      ambient: [0, 0, 0],
+      diffuse: [0, 0, 0, 0],
+      edgeColor,
+      edgeSize,
+      shininess: 0,
+      specular: [0, 0, 0],
+      sphereTextureColor: [0, 0, 0, 0],
+      textureColor: [0, 0, 0, 0],
+      toonTextureColor: [0, 0, 0, 0],
+      type: 1,
+    } as unknown as PmxObject.Morph.MaterialMorph['elements'][number])
+
+    applyMMDMaterialMorph(state, add([0.1, 0, 0, 0.25], 0.5), 1)
+    material.applyMMDMaterialState(state)
+    expectOutline(material, 0.75, [0.2, 0.2, 0.3], 2 / 300, true)
+
+    applyMMDMaterialMorph(state, add([0, 0, 0, 0], -2), 1)
+    material.applyMMDMaterialState(state)
+    expect(outlineOf(material).visible).toBe(false)
+    expect(outlineOf(material).thickness).toBeCloseTo(0)
+  })
+
+  it.each([
+    ['toon', () => new MMDToonMaterial(parameters())],
+    ['toon node', () => new MMDToonNodeMaterial(parameters())],
+    ['physical', () => new MMDPhysicalMaterial(parameters())],
+  ] as const)('updates outline parameters on the %s material and leaves absent parameters alone', (_name, create) => {
+    const material = create()
+    material.userData.outlineParameters = {
+      alpha: 1,
+      color: [1, 0, 0],
+      thickness: 1.5 / 300,
+      visible: true,
+    }
+    const state = createMMDMaterialEvaluatedState(material)
+    applyMMDMaterialMorph(state, {
+      ambient: [1, 1, 1],
+      diffuse: [1, 1, 1, 1],
+      edgeColor: [0, 2, 2, 0.5],
+      edgeSize: 2,
+      shininess: 1,
+      specular: [1, 1, 1],
+      sphereTextureColor: [1, 1, 1, 1],
+      textureColor: [1, 1, 1, 1],
+      toonTextureColor: [1, 1, 1, 1],
+      type: 0,
+    } as unknown as PmxObject.Morph.MaterialMorph['elements'][number], 1)
+    material.applyMMDMaterialState(state)
+
+    expectOutline(material, 0.5, [0, 0, 0], 3 / 300, true)
+
+    const bare = create()
+    bare.applyMMDMaterialState(state)
+    expect(bare.userData.outlineParameters).toBeUndefined()
   })
 })
 
@@ -342,6 +467,8 @@ describe('material morph runtime', () => {
     const element = (type: number, diffuse: number[], index = 0) => ({
       ambient: [0, 0, 0],
       diffuse,
+      edgeColor: type === 0 ? [1, 1, 1, 1] : [0, 0, 0, 0],
+      edgeSize: type === 0 ? 1 : 0,
       index,
       shininess: 0,
       specular: [0, 0, 0],
@@ -380,6 +507,90 @@ describe('material morph runtime', () => {
     mesh.morphTargetInfluences![1] = 0
     morphs.update()
     expect(material.color.r).toBeCloseTo(1)
+  })
+
+  it('drives outline parameters through edge morphs and restores the base', () => {
+    const material = new MMDToonMaterial({ color: 0xFFFFFF, opacity: 1 })
+    material.userData.outlineParameters = {
+      alpha: 1,
+      color: [1, 0, 0],
+      thickness: 1.5 / 300,
+      visible: true,
+    }
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const pmx = {
+      materials: [{}],
+      morphs: [{
+        elements: [{
+          ambient: [1, 1, 1],
+          diffuse: [1, 1, 1, 1],
+          edgeColor: [0, 2, 2, 0.5],
+          edgeSize: 2,
+          index: 0,
+          shininess: 1,
+          specular: [1, 1, 1],
+          sphereTextureColor: [1, 1, 1, 1],
+          textureColor: [1, 1, 1, 1],
+          toonTextureColor: [1, 1, 1, 1],
+          type: 0,
+        }],
+        name: 'edge',
+        type: PmxObject.Morph.Type.MaterialMorph,
+      }],
+    } as unknown as PmxObjectType
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const mesh = { material: [material], morphTargetInfluences: [0] } as unknown as SkinnedMesh
+    const morphs = new MMDMaterialMorphs(pmx, mesh)
+
+    morphs.update()
+    mesh.morphTargetInfluences![0] = 1
+    morphs.update()
+    expectOutline(material, 0.5, [0, 0, 0], 3 / 300, true)
+
+    mesh.morphTargetInfluences![0] = 0
+    morphs.update()
+    expectOutline(material, 1, [1, 0, 0], 1.5 / 300, true)
+  })
+
+  it('shows the outline on additive edgeSize morph when EnabledToonEdge is set with zero base size and mutates in place', () => {
+    const material = new MMDToonMaterial({ color: 0xFFFFFF, opacity: 1 })
+    const outline = {
+      alpha: 1,
+      color: [0, 0, 0] as [number, number, number],
+      keepAlive: true,
+      thickness: 0,
+      visible: false,
+    }
+    material.userData.outlineParameters = outline
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const pmx = {
+      materials: [{ flag: PmxObject.Material.Flag.EnabledToonEdge }],
+      morphs: [{
+        elements: [{
+          ambient: [0, 0, 0],
+          diffuse: [0, 0, 0, 0],
+          edgeColor: [0, 0, 0, 0],
+          edgeSize: 2,
+          index: 0,
+          shininess: 0,
+          specular: [0, 0, 0],
+          sphereTextureColor: [0, 0, 0, 0],
+          textureColor: [0, 0, 0, 0],
+          toonTextureColor: [0, 0, 0, 0],
+          type: 1,
+        }],
+        name: 'grow-edge',
+        type: PmxObject.Morph.Type.MaterialMorph,
+      }],
+    } as unknown as PmxObjectType
+    // eslint-disable-next-line @masknet/type-no-force-cast-via-top-type
+    const mesh = { material: [material], morphTargetInfluences: [1] } as unknown as SkinnedMesh
+    const morphs = new MMDMaterialMorphs(pmx, mesh)
+
+    morphs.update()
+    expect(material.userData.outlineParameters).toBe(outline)
+    expect((material.userData.outlineParameters as { keepAlive?: boolean }).keepAlive).toBe(true)
+    expectOutline(material, 1, [0, 0, 0], 2 / 300, true)
   })
 })
 
