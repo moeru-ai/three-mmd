@@ -1,4 +1,4 @@
-import type { AnimationAction, AnimationMixer, SkinnedMesh } from 'three'
+import type { AnimationAction, AnimationMixer, Material, SkinnedMesh, Texture } from 'three'
 
 import type { PhysicsFactory, PhysicsService } from '../physics/physics-service'
 import type { MMDAnimationUserData, MMDPropertyTrackData } from './build-animation'
@@ -72,6 +72,13 @@ const getPropertyFrameIndex = (propertyTrack: MMDPropertyTrackData, actionTime: 
   return low - 1
 }
 
+const isTexture = (value: unknown): value is Texture => (
+  typeof value === 'object'
+  && value !== null
+  && 'isTexture' in value
+  && (value as { isTexture?: unknown }).isTexture === true
+)
+
 /**
  * MMD model shell: holds parsed PMX, skinned mesh, IK/grants, and pluggable physics strategy.
  * Lifecycle methods update scale/physics, helpers expose collider/joint visualization when available.
@@ -92,6 +99,7 @@ export class MMD {
   private readonly boneOrder: number[]
   private readonly currentAnimationIKStates = new Map<number, boolean>()
   private readonly currentAnimationIKWeights = new Map<number, number>()
+  private disposed = false
   private readonly ikBoneIndicesByName = new Map<string, number>()
   private ikRotations: Quaternion[]
   private readonly materialMorphs: MMDMaterialMorphs
@@ -177,9 +185,34 @@ export class MMD {
   }
 
   public dispose() {
+    if (this.disposed)
+      return
+
+    this.disposed = true
     this.physics?.dispose?.()
     this.physics = undefined
     this.animationPose = undefined
+
+    this.mesh.geometry.dispose()
+
+    const materials = Array.isArray(this.mesh.material) ? this.mesh.material : [this.mesh.material]
+    const textures = new Set<Texture>()
+    const disposedMaterials = new Set<Material>()
+
+    for (const material of materials) {
+      if (material == null || disposedMaterials.has(material))
+        continue
+
+      disposedMaterials.add(material)
+      for (const value of Object.values(material) as unknown[]) {
+        if (isTexture(value))
+          textures.add(value)
+      }
+      material.dispose()
+    }
+
+    for (const texture of textures)
+      texture.dispose()
   }
 
   public setPhysics(createPhysics: PhysicsFactory) {

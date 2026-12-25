@@ -49,7 +49,7 @@ export const checkImageTransparency = (
   groupIndex: number,
   onAlphaMode?: (mode: MMDTextureAlphaMode) => void,
 ) => {
-  map.readyCallbacks!.push((texture: Texture) => {
+  const onReady = (texture: Texture) => {
     // Is there any efficient ways?
     const createImageData = (image: HTMLImageElement) => {
       const canvas = document.createElement('canvas')
@@ -141,7 +141,12 @@ export const checkImageTransparency = (
     if (alphaMode !== undefined) {
       onAlphaMode?.(alphaMode)
     }
-  })
+  }
+
+  if (map.readyCallbacks !== undefined)
+    map.readyCallbacks.push(onReady)
+  else
+    onReady(map)
 }
 
 export const getRotatedImage = (image: HTMLImageElement) => {
@@ -196,6 +201,9 @@ export const loadTextureResource = (
       : ctx.textureLoader
   }
 
+  let loaded = false
+  const pendingCallbacks: Array<(texture: Texture) => void> = []
+
   const texture: LoadingTexture = (loader as TextureLoader).load(fullPath, (t: Texture) => {
     if (params.isToonTexture === true) {
       t.image = getRotatedImage(t.image as HTMLImageElement)
@@ -209,13 +217,16 @@ export const loadTextureResource = (
     t.wrapT = RepeatWrapping
     t.colorSpace = SRGBColorSpace
 
-    for (let i = 0; i < texture.readyCallbacks!.length; i++)
-      texture.readyCallbacks![i](texture)
+    loaded = true
+    for (const callback of pendingCallbacks)
+      callback(t)
 
-    delete texture.readyCallbacks
+    pendingCallbacks.length = 0
+    delete (t as LoadingTexture).readyCallbacks
   }, ctx.onProgress, ctx.onError)
 
-  texture.readyCallbacks = []
+  if (!loaded)
+    texture.readyCallbacks = pendingCallbacks
 
   ctx.textures[fullPath] = texture
   return texture

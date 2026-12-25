@@ -27,3 +27,6 @@ examples/assets
 
 # Private docs
 docs
+
+# Local agent scratch & tickets
+.scratch

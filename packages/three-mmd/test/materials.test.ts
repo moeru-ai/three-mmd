@@ -16,6 +16,7 @@ import { setSdefEnabled } from '../src/materials/sdef'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
 import { buildGeometry } from '../src/utils/build-geometry'
 import { mapPmxToOutlineParameters } from '../src/utils/build-material'
+import { checkImageTransparency } from '../src/utils/build-material/utils'
 
 const parameters = (): MMDMaterialParameters => ({
   ambient: new Color(0.1, 0.2, 0.3),
@@ -379,5 +380,42 @@ describe('material morph runtime', () => {
     mesh.morphTargetInfluences![1] = 0
     morphs.update()
     expect(material.color.r).toBeCloseTo(1)
+  })
+})
+
+describe('cached texture transparency check', () => {
+  it('evaluates alpha mode immediately when a cached texture has already finished loading', () => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2))
+    geometry.setIndex([0, 1, 2])
+    geometry.addGroup(0, 3, 0)
+
+    const texture = new Texture({
+      data: new Uint8ClampedArray([
+        255,
+        255,
+        255,
+        0,
+        255,
+        255,
+        255,
+        0,
+        255,
+        255,
+        255,
+        0,
+        255,
+        255,
+        255,
+        0,
+      ]),
+      height: 2,
+      width: 2,
+    })
+
+    const onAlphaMode = vi.fn()
+    checkImageTransparency(texture, geometry, 0, onAlphaMode)
+
+    expect(onAlphaMode).toHaveBeenCalledWith('cutout')
   })
 })
