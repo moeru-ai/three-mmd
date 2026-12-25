@@ -32,6 +32,27 @@ await initAmmo()
 mmd.setPhysics(MMDAmmoPhysics)
 ```
 
+## Web Worker physics
+
+To run Ammo physics off the main thread, register `MMDAmmoWorkerPlugin` instead
+of `MMDAmmoPlugin`:
+
+```ts
+import { MMDLoader } from '@moeru/three-mmd'
+import { createMMDAmmoWorkerPlugin, MMDAmmoWorkerPlugin } from '@moeru/three-mmd-physics-ammo'
+
+// Default worker (uses SharedArrayBuffer when cross-origin isolated,
+// otherwise falls back automatically to Transferable postMessage)
+const mmd = await new MMDLoader()
+  .register(MMDAmmoWorkerPlugin)
+  .loadAsync('/models/miku_v2.pmd')
+
+// Custom worker factory (for custom bundlers or CSP)
+const customLoader = new MMDLoader().register(createMMDAmmoWorkerPlugin({
+  createWorker: () => new Worker(new URL('@moeru/three-mmd-physics-ammo/worker', import.meta.url), { type: 'module' }),
+}))
+```
+
 ## License
 
 [MIT](../../LICENSE.md)

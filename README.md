@@ -57,10 +57,11 @@ const index = mmd.mesh.morphTargetDictionary!['まばたき']
 mmd.mesh.morphTargetInfluences![index] = 1
 ```
 
-Vertex, bone and material morphs (and group morphs that contain them) are
-evaluated by `mmd.update()`. Bone and material morphs are applied inside the
-update, so weights written after it take effect on the next one. UV and
-flip/impulse morphs are not evaluated yet.
+Vertex, bone, material and UV morphs (and group morphs that contain them) are
+evaluated by `mmd.update()`. Bone, material and UV morphs are applied inside the
+update, so weights written after it take effect on the next one. Only
+vertex-bearing morphs allocate GPU position targets. Flip/impulse morphs are not
+evaluated yet.
 
 ## Outlines
 
@@ -85,6 +86,10 @@ const mmd = await new MMDLoader()
 Call `mmd.warmupPhysics()` once after loading, before the first animation, so
 hair and skirts settle instead of swinging at startup. Moving or rotating the
 model between frames is handled by the physics plugin; the bodies move with it.
+To run Ammo physics off the main thread, register `MMDAmmoWorkerPlugin` (or
+`createMMDAmmoWorkerPlugin`) instead of `MMDAmmoPlugin`. Call `mmd.dispose()`
+when switching or unloading a model to free its physics, geometry, materials and
+textures.
 
 The default material backend is the WebGL `MMDToonMaterial`.
 
