@@ -64,9 +64,15 @@ describe('ammo physics package', () => {
 
   it('exports the supported public interface', () => {
     expect(Object.keys(packageExports).sort((a, b) => a.localeCompare(b))).toEqual([
+      'AmmoSimulationCore',
+      'AmmoWorkerPhysicsClient',
+      'createAmmoWorkerHandler',
+      'createMMDAmmoWorkerPhysics',
+      'createMMDAmmoWorkerPlugin',
       'initAmmo',
       'MMDAmmoPhysics',
       'MMDAmmoPlugin',
+      'MMDAmmoWorkerPlugin',
     ])
   })
 

@@ -17,7 +17,10 @@
     "three",
     "mmd"
   ],
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/worker.ts"
+  },
   "files": [
     "dist"
   ],
@@ -27,7 +30,11 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./worker": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
+      }
     },
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts"

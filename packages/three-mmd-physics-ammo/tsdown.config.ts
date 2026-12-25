@@ -21,7 +21,7 @@ export default defineConfig({
     onlyBundle: ['ammojs-typed'],
   },
   dts: { tsc: { build: true } },
-  entry: './src/index.ts',
+  entry: ['./src/index.ts', './src/worker.ts'],
   fixedExtension: false,
   minify: true,
   platform: 'browser',
