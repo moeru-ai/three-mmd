@@ -7,40 +7,13 @@ import { initAmmo } from './init-ammo'
 import { MmdAmmoPhysicsHelper } from './mmd-ammo-physics-helper'
 import { MmdAmmoPhysicsModel } from './mmd-ammo-physics-model'
 
-export { AmmoSimulationCore } from './ammo-simulation-core'
-export type {
-  AmmoJointDescriptor,
-  AmmoQuat,
-  AmmoRigidBodyDescriptor,
-  AmmoSimulationScene,
-  AmmoVec3,
-} from './ammo-simulation-core'
 export { initAmmo } from './init-ammo'
 export {
   createMMDAmmoWorkerPhysics,
   createMMDAmmoWorkerPlugin,
   MMDAmmoWorkerPlugin,
 } from './mmd-ammo-worker-physics'
-export type {
-  MMDAmmoWorkerOptions,
-  MMDAmmoWorkerPluginOptions,
-} from './mmd-ammo-worker-physics'
-export type {
-  AmmoWorkerInboundMessage,
-  AmmoWorkerOutboundMessage,
-  AmmoWorkerTransportKind,
-  AmmoWorkerTransportOption,
-} from './worker-protocol'
-export {
-  AmmoWorkerPhysicsClient,
-  createAmmoWorkerHandler,
-} from './worker-transport'
-export type {
-  AmmoWorkerClientPort,
-  AmmoWorkerHandlerOptions,
-  AmmoWorkerHandlerPort,
-  AmmoWorkerPhysicsClientOptions,
-} from './worker-transport'
+export type { MMDAmmoWorkerOptions } from './mmd-ammo-worker-physics'
 
 export const MMDAmmoPhysics: PhysicsFactory = (mmd) => {
   const ammo = getAmmo()
