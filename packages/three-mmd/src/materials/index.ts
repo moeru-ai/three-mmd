@@ -1,4 +1,3 @@
-export { applyMMDMaterialMorph, createMMDMaterialEvaluatedState } from './morph'
 export { isMMDMaterial } from './types'
 export type {
   MMDMaterial,
