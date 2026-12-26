@@ -10,6 +10,7 @@ import {
 } from 'three'
 
 import { installSdefPatch, setSdefEnabled } from './sdef'
+import { geometryHasSdef } from './sdef-geometry'
 import { isMMDMaterial } from './types'
 
 /**
@@ -33,28 +34,15 @@ const installShadowMaterialVariants = (
   }
 }
 
-const hasSdefVertices = (mesh: SkinnedMesh): boolean => {
-  if (!mesh.geometry.hasAttribute('mmdSdefMask'))
-    return false
-
-  const mask = mesh.geometry.getAttribute('mmdSdefMask')
-  for (const value of mask.array) {
-    if (value !== 0)
-      return true
-  }
-  return false
-}
-
 /**
  * Attaches MMD-only render passes to the loaded mesh.
  */
 export const installMMDMaterialBindings = (mesh: SkinnedMesh): void => {
-  const surfaceMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-  if (!surfaceMaterials.every(isMMDMaterial))
+  const mmdMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  if (!mmdMaterials.every(isMMDMaterial))
     return
 
-  const mmdMaterials = surfaceMaterials
-  const meshHasSdefVertices = hasSdefVertices(mesh)
+  const meshHasSdefVertices = geometryHasSdef(mesh.geometry)
 
   // Node materials deform SDEF vertices in TSL and bring their own shadow handling.
   if (mmdMaterials.some(material => material.bindSkinnedMesh !== undefined)) {

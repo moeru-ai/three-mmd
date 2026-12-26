@@ -2,7 +2,7 @@
 
 import type { Material } from 'three'
 
-import { REVISION } from 'three'
+import { replaceShaderSeam } from './shader-seam'
 
 const sdefDeclaration = /* glsl */`
 #if MMD_USE_SDEF
@@ -88,23 +88,16 @@ const skinNormalVertex = /* glsl */`
 #endif
 `
 
-const assertAndReplace = (source: string, expected: string, replacement: string, label: string): string => {
-  if (!source.includes(expected))
-    throw new Error(`MMD material shader patch failed: missing ${label} (Three r${REVISION}).`)
-
-  return source.replace(expected, replacement)
-}
-
 /** Applies material-local SDEF hooks without mutating Three's global shader chunks. */
 export const installSdefPatch = (material: Material): void => {
   material.defines = { ...material.defines, MMD_USE_SDEF: 1 }
   const previous = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     previous?.(shader, renderer)
-    shader.vertexShader = assertAndReplace(shader.vertexShader, '#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${sdefDeclaration}`, 'skinning_pars_vertex')
+    shader.vertexShader = replaceShaderSeam(shader.vertexShader, '#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${sdefDeclaration}`, 'skinning_pars_vertex')
     if (shader.vertexShader.includes('#include <skinnormal_vertex>'))
-      shader.vertexShader = assertAndReplace(shader.vertexShader, '#include <skinnormal_vertex>', `#if MMD_USE_SDEF\n${skinNormalVertex}\n#else\n#include <skinnormal_vertex>\n#endif`, 'skinnormal_vertex')
-    shader.vertexShader = assertAndReplace(shader.vertexShader, '#include <skinning_vertex>', `#if MMD_USE_SDEF\n${skinningVertex}\n#else\n#include <skinning_vertex>\n#endif`, 'skinning_vertex')
+      shader.vertexShader = replaceShaderSeam(shader.vertexShader, '#include <skinnormal_vertex>', `#if MMD_USE_SDEF\n${skinNormalVertex}\n#else\n#include <skinnormal_vertex>\n#endif`, 'skinnormal_vertex')
+    shader.vertexShader = replaceShaderSeam(shader.vertexShader, '#include <skinning_vertex>', `#if MMD_USE_SDEF\n${skinningVertex}\n#else\n#include <skinning_vertex>\n#endif`, 'skinning_vertex')
   }
 }
 

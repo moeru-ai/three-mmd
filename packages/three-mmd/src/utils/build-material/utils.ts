@@ -223,7 +223,7 @@ export const loadTextureResource = (
 
     pendingCallbacks.length = 0
     delete (t as LoadingTexture).readyCallbacks
-  }, ctx.onProgress, ctx.onError)
+  })
 
   if (!loaded)
     texture.readyCallbacks = pendingCallbacks

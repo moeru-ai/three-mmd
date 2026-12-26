@@ -1,4 +1,4 @@
-import type { BufferGeometry, LoadingManager, Material } from 'three'
+import type { BufferGeometry, LoadingManager } from 'three'
 
 import type {
   MMDMaterial,
@@ -20,7 +20,6 @@ import {
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
 
 import { MMDToonMaterial } from '../../materials/toon/mmd-toon-material'
-import { isMMDMaterial } from '../../materials/types'
 import { checkImageTransparency, loadTextureResource } from './utils'
 
 export const isPmxMaterialDoubleSided = (flag: number): boolean => (
@@ -83,33 +82,19 @@ export const mapPmxToOutlineParameters = (material: PmxObject.Material) => ({
   visible: (material.flag & PmxObject.Material.Flag.EnabledToonEdge) !== 0 && material.edgeSize > 0,
 })
 
-export const applyMorphTransparencyFix = (materials: Material[], morphs: readonly PmxObject.Morph[]) => {
-  const checkAlphaMorph = (elements: PmxObject.Morph.MaterialMorph['elements'], targetMaterials: Material[]) => {
-    for (const element of elements) {
-      const material = element.index === -1 ? undefined : targetMaterials[element.index]
+/** Marks materials whose opacity a morph can change, so they start out in the transparent pass. */
+export const applyMorphTransparencyFix = (materials: readonly MMDMaterial[], morphs: readonly PmxObject.Morph[]) => {
+  for (const morph of morphs) {
+    if (morph.type !== PmxObject.Morph.Type.MaterialMorph)
+      continue
+
+    for (const element of morph.elements) {
+      const material = element.index === -1 ? undefined : materials[element.index]
       if (material === undefined || material.opacity === element.diffuse[3])
         continue
 
-      if (isMMDMaterial(material)) {
-        material.alphaMorph = true
-        material.updateAlpha()
-      }
-      else {
-        material.transparent = true
-      }
-    }
-  }
-
-  for (const morph of morphs) {
-    if (morph.type === PmxObject.Morph.Type.GroupMorph) {
-      for (const index of morph.indices) {
-        const child = morphs[index]
-        if (child?.type === PmxObject.Morph.Type.MaterialMorph)
-          checkAlphaMorph(child.elements, materials)
-      }
-    }
-    else if (morph.type === PmxObject.Morph.Type.MaterialMorph) {
-      checkAlphaMorph(morph.elements, materials)
+      material.alphaMorph = true
+      material.updateAlpha()
     }
   }
 }
@@ -120,8 +105,6 @@ export const buildMaterial = (
   resourcePath: string,
   customManager?: LoadingManager,
   MaterialType: MMDMaterialConstructor = MMDToonMaterial,
-  onProgress?: (event: ProgressEvent) => void,
-  onError?: (event: unknown) => void,
 ) => {
   const manager = customManager ?? DefaultLoadingManager
   const textureLoader = new TextureLoader(manager)
@@ -130,8 +113,6 @@ export const buildMaterial = (
   const ctx: TextureContext = {
     getTGALoader: () => (tgaLoader ??= new TGALoader(manager)),
     manager,
-    onError,
-    onProgress,
     resourcePath,
     textureLoader,
     textures: {},

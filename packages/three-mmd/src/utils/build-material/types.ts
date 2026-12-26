@@ -16,8 +16,6 @@ export interface LoadingTexture extends Texture {
 export interface TextureContext {
   getTGALoader: () => TGALoader
   manager: LoadingManager
-  onError?: (event: unknown) => void
-  onProgress?: (event: ProgressEvent) => void
   resourcePath: string
   textureLoader: TextureLoader
   textures: Record<string, LoadingTexture>

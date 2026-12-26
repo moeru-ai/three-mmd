@@ -40,9 +40,10 @@ import {
 } from 'three/tsl'
 import { MeshPhongNodeMaterial, PhongLightingModel } from 'three/webgpu'
 
-import { copyMMDAlpha, updateMMDAlpha } from '../alpha'
-import { applyMMDMaterialOutlineParameters } from '../morph'
-import { geometryHasSdef, hasSdef, installSdefShadows, setupSdefPosition } from './sdef'
+import { updateMMDAlpha } from '../alpha'
+import { geometryHasSdef } from '../sdef-geometry'
+import { applyToonState, copyToonProperties } from '../toon-properties'
+import { hasSdef, installSdefShadows, setupSdefPosition } from './sdef'
 
 type N = any
 
@@ -146,19 +147,7 @@ export class MMDToonNodeMaterial extends MeshPhongNodeMaterial implements MMDMat
   }
 
   public applyMMDMaterialState(state: MMDMaterialEvaluatedState): void {
-    this.color.copy(state.diffuse)
-    this.specular.copy(state.specular)
-    this.ambient.copy(state.ambient)
-    this.opacity = state.opacity
-    this.shininess = state.shininess
-    this.textureMultiplicativeColor.copy(state.textureMultiplicativeColor)
-    this.textureAdditiveColor.copy(state.textureAdditiveColor)
-    this.sphereTextureMultiplicativeColor.copy(state.sphereTextureMultiplicativeColor)
-    this.sphereTextureAdditiveColor.copy(state.sphereTextureAdditiveColor)
-    this.toonTextureMultiplicativeColor.copy(state.toonTextureMultiplicativeColor)
-    this.toonTextureAdditiveColor.copy(state.toonTextureAdditiveColor)
-    applyMMDMaterialOutlineParameters(this, state)
-    this.updateAlpha()
+    applyToonState(this, state)
   }
 
   public bindSkinnedMesh(mesh: SkinnedMesh): void {
@@ -170,20 +159,7 @@ export class MMDToonNodeMaterial extends MeshPhongNodeMaterial implements MMDMat
 
   public override copy(source: this): this {
     super.copy(source)
-    this.alphaMorph = source.alphaMorph
-    this.ambient.copy(source.ambient)
-    this.sphereBlendMode = source.sphereBlendMode
-    this.sphereMap = source.sphereMap
-    this.textureAlphaMode = source.textureAlphaMode
-    this.toonMap = source.toonMap
-    this.textureMultiplicativeColor.copy(source.textureMultiplicativeColor)
-    this.textureAdditiveColor.copy(source.textureAdditiveColor)
-    this.sphereTextureMultiplicativeColor.copy(source.sphereTextureMultiplicativeColor)
-    this.sphereTextureAdditiveColor.copy(source.sphereTextureAdditiveColor)
-    this.toonTextureMultiplicativeColor.copy(source.toonTextureMultiplicativeColor)
-    this.toonTextureAdditiveColor.copy(source.toonTextureAdditiveColor)
-    copyMMDAlpha(this, source)
-    this.updateAlpha()
+    copyToonProperties(this, source)
     return this
   }
 

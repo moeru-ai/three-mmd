@@ -16,21 +16,14 @@ import {
   DstAlphaFactor,
   MeshPhongMaterial,
   OneMinusSrcAlphaFactor,
-  REVISION,
   SrcAlphaFactor,
   Vector4,
 } from 'three'
 
-import { copyMMDAlpha, updateMMDAlpha } from '../alpha'
-import { applyMMDMaterialOutlineParameters } from '../morph'
+import { updateMMDAlpha } from '../alpha'
 import { installSdefPatch } from '../sdef'
-
-const replaceShaderSeam = (source: string, expected: string, replacement: string, name: string): string => {
-  if (!source.includes(expected))
-    throw new Error(`MMDToonMaterial shader patch failed: missing ${name} (Three r${REVISION}).`)
-
-  return source.replace(expected, replacement)
-}
+import { replaceShaderSeam } from '../shader-seam'
+import { applyToonState, copyToonProperties } from '../toon-properties'
 
 const fragmentPreamble = /* glsl */`
 uniform vec3 mmdAmbient;
@@ -189,39 +182,14 @@ export class MMDToonMaterial extends MeshPhongMaterial implements MMDMaterial {
   }
 
   public applyMMDMaterialState(state: MMDMaterialEvaluatedState): void {
-    this.color.copy(state.diffuse)
-    this.specular.copy(state.specular)
-    this.ambient.copy(state.ambient)
-    this.opacity = state.opacity
-    this.shininess = state.shininess
-    this.textureMultiplicativeColor.copy(state.textureMultiplicativeColor)
-    this.textureAdditiveColor.copy(state.textureAdditiveColor)
-    this.sphereTextureMultiplicativeColor.copy(state.sphereTextureMultiplicativeColor)
-    this.sphereTextureAdditiveColor.copy(state.sphereTextureAdditiveColor)
-    this.toonTextureMultiplicativeColor.copy(state.toonTextureMultiplicativeColor)
-    this.toonTextureAdditiveColor.copy(state.toonTextureAdditiveColor)
-    applyMMDMaterialOutlineParameters(this, state)
-    this.updateAlpha()
+    applyToonState(this, state)
   }
 
   public override copy(source: this): this {
     super.copy(source)
     this.defines = { ...source.defines }
     this.needsUpdate = true
-    this.alphaMorph = source.alphaMorph
-    this.ambient.copy(source.ambient)
-    this.sphereBlendMode = source.sphereBlendMode
-    this.sphereMap = source.sphereMap
-    this.textureAlphaMode = source.textureAlphaMode
-    this.toonMap = source.toonMap
-    this.textureMultiplicativeColor.copy(source.textureMultiplicativeColor)
-    this.textureAdditiveColor.copy(source.textureAdditiveColor)
-    this.sphereTextureMultiplicativeColor.copy(source.sphereTextureMultiplicativeColor)
-    this.sphereTextureAdditiveColor.copy(source.sphereTextureAdditiveColor)
-    this.toonTextureMultiplicativeColor.copy(source.toonTextureMultiplicativeColor)
-    this.toonTextureAdditiveColor.copy(source.toonTextureAdditiveColor)
-    copyMMDAlpha(this, source)
-    this.updateAlpha()
+    copyToonProperties(this, source)
     return this
   }
 

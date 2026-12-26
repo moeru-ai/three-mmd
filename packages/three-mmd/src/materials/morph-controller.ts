@@ -5,7 +5,7 @@ import type { MMDMaterial, MMDMaterialEvaluatedState } from './types'
 
 import { PmxObject as Pmx } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 
-import { applyMMDMaterialMorph, createMMDMaterialEvaluatedState } from './morph'
+import { applyMMDMaterialMorph, cloneMMDMaterialEvaluatedState, createMMDMaterialEvaluatedState } from './morph'
 import { isMMDMaterial } from './types'
 
 interface Contribution {
@@ -123,15 +123,6 @@ export class MMDMaterialMorphs {
       })
       this.bases.set(index, base)
     }
-    return createMMDMaterialEvaluatedState({
-      ambient: base.ambient,
-      color: base.diffuse,
-      edgeColor: base.edgeColor,
-      edgeSize: base.edgeSize,
-      edgeVisible: base.edgeVisible,
-      opacity: base.opacity,
-      shininess: base.shininess,
-      specular: base.specular,
-    })
+    return cloneMMDMaterialEvaluatedState(base)
   }
 }

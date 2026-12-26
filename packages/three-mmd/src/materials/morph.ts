@@ -8,8 +8,7 @@ import { Color, Vector4 } from 'three'
 interface MaterialStateSource {
   ambient?: Color
   color: Color
-  edgeColor?: readonly number[] | Vector4
-  edgeSize?: number
+  /** Overrides `outlineParameters.visible`, which is also false for a zero-size edge. */
   edgeVisible?: boolean
   opacity: number
   shininess?: number
@@ -24,28 +23,17 @@ interface OutlineParametersShape {
   visible: boolean
 }
 
-const outlineParametersOf = (source: MaterialStateSource): OutlineParametersShape | undefined => (
-  source.userData?.outlineParameters
-)
-
 /** Snapshots the base appearance of a material so morphs can be evaluated against it. */
 export const createMMDMaterialEvaluatedState = (
   material: MaterialStateSource,
 ): MMDMaterialEvaluatedState => {
-  const outline = outlineParametersOf(material)
-  const edgeColor = material.edgeColor === undefined
-    ? outline === undefined
-      ? new Vector4(0, 0, 0, 1)
-      : new Vector4(outline.color[0] ?? 0, outline.color[1] ?? 0, outline.color[2] ?? 0, outline.alpha)
-    : material.edgeColor instanceof Vector4
-      ? material.edgeColor.clone()
-      : new Vector4(material.edgeColor[0] ?? 0, material.edgeColor[1] ?? 0, material.edgeColor[2] ?? 0, material.edgeColor[3] ?? 1)
+  const outline = material.userData?.outlineParameters
 
   return {
     ambient: material.ambient?.clone() ?? new Color(0, 0, 0),
     diffuse: material.color.clone(),
-    edgeColor,
-    edgeSize: material.edgeSize ?? (outline === undefined ? 0 : outline.thickness * 300),
+    edgeColor: outline === undefined ? new Vector4(0, 0, 0, 1) : new Vector4(...outline.color, outline.alpha),
+    edgeSize: outline === undefined ? 0 : outline.thickness * 300,
     edgeVisible: material.edgeVisible ?? outline?.visible ?? false,
     opacity: material.opacity,
     shininess: material.shininess ?? 0,
@@ -58,6 +46,21 @@ export const createMMDMaterialEvaluatedState = (
     toonTextureMultiplicativeColor: new Vector4(1, 1, 1, 1),
   }
 }
+
+/** Copies a state, so morphs can mutate it without touching the base. */
+export const cloneMMDMaterialEvaluatedState = (state: MMDMaterialEvaluatedState): MMDMaterialEvaluatedState => ({
+  ...state,
+  ambient: state.ambient.clone(),
+  diffuse: state.diffuse.clone(),
+  edgeColor: state.edgeColor.clone(),
+  specular: state.specular.clone(),
+  sphereTextureAdditiveColor: state.sphereTextureAdditiveColor.clone(),
+  sphereTextureMultiplicativeColor: state.sphereTextureMultiplicativeColor.clone(),
+  textureAdditiveColor: state.textureAdditiveColor.clone(),
+  textureMultiplicativeColor: state.textureMultiplicativeColor.clone(),
+  toonTextureAdditiveColor: state.toonTextureAdditiveColor.clone(),
+  toonTextureMultiplicativeColor: state.toonTextureMultiplicativeColor.clone(),
+})
 
 /**
  * Writes the evaluated edge state into `material.userData.outlineParameters`,

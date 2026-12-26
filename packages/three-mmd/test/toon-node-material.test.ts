@@ -5,8 +5,8 @@ import { MeshPhongNodeMaterial } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 
 import { installMMDMaterialBindings } from '../src/materials/bindings'
+import { geometryHasSdef } from '../src/materials/sdef-geometry'
 import { MMDToonNodeMaterial } from '../src/materials/toon-node/mmd-toon-node-material'
-import { geometryHasSdef } from '../src/materials/toon-node/sdef'
 import { isMMDMaterial } from '../src/materials/types'
 
 const parameters = () => ({

@@ -1,7 +1,7 @@
 /* eslint-disable ts/unbound-method, @masknet/type-no-force-cast-via-top-type, ts/no-unsafe-argument, ts/no-unsafe-assignment, ts/no-unsafe-call, ts/no-unsafe-member-access, ts/no-unsafe-return, sonarjs/redundant-type-aliases */
 // TSL's typings omit most vector swizzles and operators, so nodes are loosely typed in this file.
 
-import type { BufferGeometry, SkinnedMesh } from 'three'
+import type { SkinnedMesh } from 'three'
 import type { NodeBuilder, NodeMaterial } from 'three/webgpu'
 
 import {
@@ -20,6 +20,8 @@ import {
   subBuild,
   vec4,
 } from 'three/tsl'
+
+import { geometryHasSdef } from '../sdef-geometry'
 
 type N = any
 
@@ -70,18 +72,6 @@ const slerp = Fn(([a, b, t]: [N, N, N]) => {
 })
 
 const rotate = Fn(([q, v]: [N, N]) => v.add(q.xyz.cross(q.xyz.cross(v).add(v.mul(q.w))).mul(2)))
-
-const sdefGeometries = new WeakMap<BufferGeometry, boolean>()
-
-/** Whether the geometry has at least one SDEF vertex. Every MMD mesh carries the attributes, zeroed when unused. */
-export const geometryHasSdef = (geometry: BufferGeometry): boolean => {
-  let result = sdefGeometries.get(geometry)
-  if (result === undefined) {
-    result = geometry.hasAttribute('mmdSdefMask') && geometry.getAttribute('mmdSdefMask').array.some(value => value !== 0)
-    sdefGeometries.set(geometry, result)
-  }
-  return result
-}
 
 /** Whether the mesh being built needs SDEF skinning. */
 export const hasSdef = (builder: NodeBuilder): boolean => (
