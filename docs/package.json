@@ -1,0 +1,27 @@
+{
+  "name": "@moeru/three-mmd-docs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "vitepress build",
+    "dev": "vitepress dev",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@moeru/three-mmd": "workspace:",
+    "@moeru/three-mmd-physics-ammo": "workspace:",
+    "@moeru/three-mmd-physics-springbone": "workspace:",
+    "@nolebase/vitepress-plugin-git-changelog": "catalog:",
+    "@nolebase/vitepress-plugin-highlight-targeted-heading": "catalog:",
+    "@nolebase/vitepress-plugin-inline-link-preview": "catalog:",
+    "@nolebase/vitepress-plugin-meta": "catalog:",
+    "@shikijs/vitepress-twoslash": "catalog:",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "shiki": "catalog:",
+    "three": "catalog:",
+    "vitepress": "catalog:",
+    "vitepress-plugin-llms": "catalog:",
+    "vue": "catalog:"
+  }
+}

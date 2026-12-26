@@ -5,12 +5,15 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "build": "pnpm -rF \"./packages/*\" build",
+    "build:docs": "pnpm -F @moeru/three-mmd-docs build",
     "build:vanilla": "pnpm -F @moeru/three-mmd-example-vanilla build",
     "bump": "bumpp",
     "dev": "pnpm -F @moeru/three-mmd-playground dev",
+    "dev:docs": "pnpm -F @moeru/three-mmd-docs dev",
     "dev:vanilla": "pnpm -F @moeru/three-mmd-example-vanilla dev",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --cache .",
     "preview": "pnpm -F @moeru/three-mmd-playground preview",
+    "preview:docs": "pnpm -F @moeru/three-mmd-docs preview",
     "preview:vanilla": "pnpm -F @moeru/three-mmd-example-vanilla preview",
     "test": "vitest run"
   },

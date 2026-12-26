@@ -25,9 +25,10 @@ dist-ssr
 # Assets
 examples/assets
 
-# Private docs
-docs
-
 # Local agent scratch & tickets
 .scratch
 *.tsbuildinfo
+
+# VitePress
+docs/.vitepress/cache
+docs/.vitepress/dist

@@ -6,6 +6,7 @@ minimumReleaseAgeExclude:
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
+  - markdown-it@14.4.0
   - semver@6.3.1
 
 shellEmulator: true
@@ -26,8 +27,13 @@ catalog:
   '@eslint-react/eslint-plugin': ^5.30.8
   '@moeru/eslint-config': ^0.1.0-beta.20
   '@moeru/tsconfig': ^0.1.0-beta.20
+  '@nolebase/vitepress-plugin-git-changelog': ^2.18.2
+  '@nolebase/vitepress-plugin-highlight-targeted-heading': ^2.18.2
+  '@nolebase/vitepress-plugin-inline-link-preview': ^2.18.2
+  '@nolebase/vitepress-plugin-meta': ^2.18.2
   '@pixiv/three-vrm-springbone': 3.6.1
   '@playwright/cli': ^0.1.25
+  '@shikijs/vitepress-twoslash': ^4.5.0
   '@types/node': ^26.6.11
   '@types/three': ^0.187.0
   '@vitejs/plugin-react': ^6.3.1
@@ -41,12 +47,16 @@ catalog:
   lamina: ^1.2.2
   pkgroll: ^2.29.1
   playwright: 1.65.2
+  shiki: ^4.4.3
   three: ^0.187.0
   three-stdlib: ^2.36.1
   tsdown: ^0.23.8
   typescript: ~6.0.3
   vite: ^8.4.1
+  vitepress: ^2.0.0-alpha.20
+  vitepress-plugin-llms: ^1.14.0
   vitest: ^5.1.2
+  vue: ^3.5.43
 
 catalogs:
   r3f:
