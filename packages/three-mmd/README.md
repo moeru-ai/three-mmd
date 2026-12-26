@@ -160,28 +160,6 @@ physics, geometry, materials and textures.
 
 The default material backend is the WebGL `MMDToonMaterial`.
 
-## Opt-in Physical material
-
-`MMDPhysicalMaterial` keeps Three's native physical lights and environment
-lighting. Register it before loading a model and provide a PMREM-backed
-`scene.environment` for stable image-based lighting:
-
-```ts
-import { MMDLoader, MMDMaterialPlugin } from '@moeru/three-mmd'
-import { MMDPhysicalMaterial } from '@moeru/three-mmd/materials/physical'
-
-const loader = new MMDLoader()
-loader.register(parser => new MMDMaterialPlugin(parser, {
-  materialType: MMDPhysicalMaterial,
-}))
-
-const mmd = await loader.loadAsync('/models/miku.pmx')
-```
-
-Diffuse color/map and sidedness map directly, `metalness` stays `0`, and PMX
-shininess is approximated as GGX roughness. PMX ambient, specular, toon and
-sphere textures are not supported by this backend.
-
 ## WebGPU
 
 `MMDToonNodeMaterial` is the TSL counterpart of `MMDToonMaterial` for

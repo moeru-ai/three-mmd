@@ -20,7 +20,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./materials": "./src/materials/index.ts",
-    "./materials/physical": "./src/materials/physical/index.ts",
     "./materials/toon": "./src/materials/toon/index.ts",
     "./materials/toon-node": "./src/materials/toon-node/index.ts"
   },
@@ -36,10 +35,6 @@
       "./materials": {
         "types": "./dist/materials/index.d.ts",
         "default": "./dist/materials/index.js"
-      },
-      "./materials/physical": {
-        "types": "./dist/materials/physical.d.ts",
-        "default": "./dist/materials/physical.js"
       },
       "./materials/toon": {
         "types": "./dist/materials/toon.d.ts",

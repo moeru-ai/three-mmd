@@ -1,12 +1,10 @@
 import type { MMDMaterialParameters } from '../src/materials/types'
 
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
-import { BufferGeometry, Color, DoubleSide, FrontSide, LoadingManager, ShaderLib, Texture, TextureLoader } from 'three'
+import { BufferGeometry, Color, DoubleSide, FrontSide, LoadingManager, Texture, TextureLoader } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMMDMaterialEvaluatedState } from '../src/materials/morph'
-import { MMDPhysicalMaterial } from '../src/materials/physical'
-import { setSdefEnabled } from '../src/materials/sdef'
+import { MMDToonNodeMaterial } from '../src/materials/toon-node/mmd-toon-node-material'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
 import { applyMorphTransparencyFix, buildMaterial, isPmxMaterialDoubleSided } from '../src/utils/build-material'
 import { resolveMMDTextureAlphaMode } from '../src/utils/build-material/utils'
@@ -61,7 +59,7 @@ const parameters = (): MMDMaterialParameters => ({
   ambient: new Color(0.1, 0.2, 0.3),
   color: new Color(0.4, 0.5, 0.6),
   map: new Texture(),
-  name: 'physical test material',
+  name: 'test material',
   shininess: 16,
   side: DoubleSide,
   specular: new Color(0.2, 0.3, 0.4),
@@ -70,19 +68,19 @@ const parameters = (): MMDMaterialParameters => ({
   toonMap: new Texture(),
 })
 
-describe('mmd physical material', () => {
-  it('passes PMX textures to every backend and lets each one pick what it supports', () => {
+describe('mmd material building', () => {
+  it('passes PMX textures to both backends', () => {
     const load = vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((() => new Texture()) as never)
     const manager = new LoadingManager()
 
     try {
-      const [physical] = buildMaterial(texturedPmx(), new BufferGeometry(), '', manager, MMDPhysicalMaterial) as [MMDPhysicalMaterial]
-      const [toon] = buildMaterial(texturedPmx(), new BufferGeometry(), '', manager, MMDToonMaterial) as [MMDToonMaterial]
+      for (const Material of [MMDToonMaterial, MMDToonNodeMaterial]) {
+        const [material] = buildMaterial(texturedPmx(), new BufferGeometry(), '', manager, Material) as [MMDToonMaterial | MMDToonNodeMaterial]
 
-      expect(physical.map).toBeInstanceOf(Texture)
-      expect('sphereMap' in physical).toBe(false)
-      expect(toon.sphereMap).toBeInstanceOf(Texture)
-      expect(toon.toonMap).toBeInstanceOf(Texture)
+        expect(material.map).toBeInstanceOf(Texture)
+        expect(material.sphereMap).toBeInstanceOf(Texture)
+        expect(material.toonMap).toBeInstanceOf(Texture)
+      }
     }
     finally {
       load.mockRestore()
@@ -102,84 +100,6 @@ describe('mmd physical material', () => {
       PmxObject.Material.Flag.IsDoubleSided | PmxObject.Material.Flag.EnabledToonEdge,
     )).toBe(true)
   })
-
-  it('creates a dielectric Physical material and maps shininess to roughness', () => {
-    const source = parameters()
-    const material = new MMDPhysicalMaterial(source)
-
-    expect(material.isMeshPhysicalMaterial).toBe(true)
-    expect(material.name).toBe('physical test material')
-    expect(material.color.toArray()).toEqual(new Color(0.4, 0.5, 0.6).toArray())
-    expect(material.map).toBe(source.map)
-    expect(material.side).toBe(DoubleSide)
-    expect(material.metalness).toBe(0)
-    expect(material.roughness).toBeCloseTo(1 / 3)
-    expect(new MMDPhysicalMaterial({ shininess: 0 }).roughness).toBe(1)
-    expect(new MMDPhysicalMaterial({ shininess: Number.POSITIVE_INFINITY }).roughness).toBe(0)
-  })
-
-  it('applies evaluated material state', () => {
-    const material = new MMDPhysicalMaterial(parameters())
-    const state = createMMDMaterialEvaluatedState(new MMDToonMaterial(parameters()))
-    state.diffuse.setRGB(0.7, 0.6, 0.5)
-    state.opacity = 0.75
-    state.shininess = 98
-
-    material.applyMMDMaterialState(state)
-
-    expect(material.color.toArray()).toEqual([0.7, 0.6, 0.5])
-    expect(material.opacity).toBe(0.75)
-    expect(material.roughness).toBeCloseTo(Math.sqrt(0.02))
-    expect(material.transparent).toBe(true)
-  })
-
-  it('clones and copies MMD state and the SDEF define', () => {
-    for (const sdefEnabled of [false, true]) {
-      const source = new MMDPhysicalMaterial(parameters())
-      source.textureAlphaMode = 'blend'
-      setSdefEnabled(source, sdefEnabled)
-      const target = new MMDPhysicalMaterial()
-
-      const clone = source.clone()
-      target.copy(source)
-
-      for (const material of [clone, target]) {
-        expect(material).not.toBe(source)
-        expect(material.textureAlphaMode).toBe('blend')
-        expect(material.transparent).toBe(true)
-        expect(material.defines?.MMD_USE_SDEF).toBe(sdefEnabled ? 1 : 0)
-      }
-    }
-  })
-
-  it('invalidates the Physical shader after copy changes the SDEF define', () => {
-    const source = new MMDPhysicalMaterial(parameters())
-    const target = new MMDPhysicalMaterial(parameters())
-    setSdefEnabled(target, false)
-    const version = target.version
-
-    target.copy(source)
-
-    expect(target.defines?.MMD_USE_SDEF).toBe(1)
-    expect(target.version).toBeGreaterThan(version)
-  })
-
-  it('keeps the native Physical lighting and IBL shader seams', () => {
-    const material = new MMDPhysicalMaterial(parameters())
-    const shader = {
-      fragmentShader: ShaderLib.physical.fragmentShader,
-      uniforms: {},
-      vertexShader: ShaderLib.physical.vertexShader,
-    }
-
-    material.onBeforeCompile(shader as never, {} as never)
-
-    expect(shader.fragmentShader).toContain('#include <lights_physical_fragment>')
-    expect(shader.fragmentShader).toContain('#include <envmap_physical_pars_fragment>')
-    expect(shader.fragmentShader).not.toContain('mmdToonMap')
-    expect(shader.fragmentShader).not.toContain('mmdSphereMap')
-    expect(shader.vertexShader).toContain('mmdSdefMask')
-  })
 })
 
 describe('mmd alpha', () => {
@@ -198,20 +118,15 @@ describe('mmd alpha', () => {
     expect(material.depthWrite).toBe(true)
   })
 
-  it('renders texture cutout as alpha test on Toon and depth-writing blend on Physical', () => {
-    const toon = new MMDToonMaterial(parameters())
-    const physical = new MMDPhysicalMaterial(parameters())
-
-    for (const material of [toon, physical]) {
+  it('renders texture cutout as alpha test on both backends', () => {
+    for (const Material of [MMDToonMaterial, MMDToonNodeMaterial]) {
+      const material = new Material(parameters())
       material.textureAlphaMode = 'cutout'
       material.updateAlpha()
-    }
 
-    expect(toon.transparent).toBe(false)
-    expect(toon.alphaTest).toBe(0.5)
-    expect(physical.transparent).toBe(true)
-    expect(physical.alphaTest).toBe(0)
-    expect(physical.depthWrite).toBe(true)
+      expect(material.transparent).toBe(false)
+      expect(material.alphaTest).toBe(0.5)
+    }
   })
 
   it('keeps alpha results local when materials share a diffuse texture', () => {
@@ -235,7 +150,7 @@ describe('mmd alpha', () => {
   })
 
   it('keeps a user-set alphaTest as a cutout on both backends', () => {
-    for (const Material of [MMDToonMaterial, MMDPhysicalMaterial]) {
+    for (const Material of [MMDToonMaterial, MMDToonNodeMaterial]) {
       const material = new Material({ alphaTest: 0.25, textureAlphaMode: 'blend' })
       expect(material.alphaTest).toBe(0.25)
       expect(material.transparent).toBe(false)
@@ -263,7 +178,7 @@ describe('mmd alpha', () => {
   })
 
   it('flags materials whose morphs can change opacity', () => {
-    const physical = new MMDPhysicalMaterial(parameters())
+    const material = new MMDToonMaterial(parameters())
     const morph: PmxObject.Morph.MaterialMorph = {
       category: 4,
       elements: [{
@@ -284,9 +199,9 @@ describe('mmd alpha', () => {
       type: 8,
     }
 
-    applyMorphTransparencyFix([physical], [morph])
+    applyMorphTransparencyFix([material], [morph])
 
-    expect(physical.alphaMorph).toBe(true)
-    expect(physical.transparent).toBe(true)
+    expect(material.alphaMorph).toBe(true)
+    expect(material.transparent).toBe(true)
   })
 })

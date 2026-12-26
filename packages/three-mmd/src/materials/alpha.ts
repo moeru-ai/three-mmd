@@ -9,11 +9,8 @@ const derivedAlphaTest = new WeakSet<MMDMaterial>()
  * Resolves MMD's alpha rules into Three's material flags. Translucent
  * materials keep writing depth, as MMD does, so `depthWrite` stays on.
  * A user-set `alphaTest` always wins and keeps its threshold as a cutout.
- *
- * @param material The material to update.
- * @param cutoutAsBlend Render texture cutout as depth-writing blend instead of alpha test.
  */
-export const updateMMDAlpha = (material: MMDMaterial, cutoutAsBlend = false): void => {
+export const updateMMDAlpha = (material: MMDMaterial): void => {
   if (material.alphaTest > 0 && !derivedAlphaTest.has(material)) {
     material.transparent = false
     return
@@ -21,7 +18,7 @@ export const updateMMDAlpha = (material: MMDMaterial, cutoutAsBlend = false): vo
 
   const { alphaMorph, opacity, textureAlphaMode } = material
 
-  const cutout = opacity === 1 && textureAlphaMode === 'cutout' && !cutoutAsBlend
+  const cutout = opacity === 1 && textureAlphaMode === 'cutout'
   const blend = !cutout && (opacity < 1 || textureAlphaMode !== null || alphaMorph)
 
   material.alphaTest = cutout ? automaticAlphaTest : 0

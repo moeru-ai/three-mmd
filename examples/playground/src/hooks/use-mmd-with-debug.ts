@@ -1,24 +1,14 @@
 import type { MMDLoaderPluginFactory } from '@moeru/three-mmd'
 
-import { MMDLoader, MMDMaterialPlugin } from '@moeru/three-mmd'
+import { MMDLoader } from '@moeru/three-mmd'
 import { MMDAmmoPlugin } from '@moeru/three-mmd-physics-ammo'
 import { MMDSpringBonePlugin } from '@moeru/three-mmd-physics-springbone'
-import { MMDPhysicalMaterial } from '@moeru/three-mmd/materials/physical'
-import { MMDToonMaterial } from '@moeru/three-mmd/materials/toon'
 import { useLoader } from '@react-three/fiber'
 import { useControls } from 'leva'
 import { useEffect, useMemo } from 'react'
 
 export const useMMDWithDebug = (pmxUrl: string) => {
-  const { material, physics } = useControls('Loader', {
-    material: {
-      label: 'Material',
-      options: {
-        Physical: 'physical',
-        Toon: 'toon',
-      },
-      value: 'toon',
-    },
+  const { physics } = useControls('Loader', {
     physics: {
       label: 'Physics',
       options: {
@@ -40,13 +30,7 @@ export const useMMDWithDebug = (pmxUrl: string) => {
       return (() => () => ({ name: 'off' })) as MMDLoaderPluginFactory
   }, [physics])
 
-  const MaterialPlugin = useMemo(() =>
-    // eslint-disable-next-line ts/no-unnecessary-type-assertion
-    (parser => new MMDMaterialPlugin(parser, { materialType: material === 'physical' ? MMDPhysicalMaterial : MMDToonMaterial })) as MMDLoaderPluginFactory, [material])
+  useEffect(() => useLoader.clear(MMDLoader, pmxUrl), [pmxUrl, PhysicsPlugin])
 
-  useEffect(() => useLoader.clear(MMDLoader, pmxUrl), [pmxUrl, PhysicsPlugin, MaterialPlugin])
-
-  return useLoader(MMDLoader, pmxUrl, loader => loader
-    .register(PhysicsPlugin)
-    .register(MaterialPlugin))
+  return useLoader(MMDLoader, pmxUrl, loader => loader.register(PhysicsPlugin))
 }

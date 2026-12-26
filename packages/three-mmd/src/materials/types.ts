@@ -35,10 +35,7 @@ export interface MMDMaterialEvaluatedState {
   toonTextureMultiplicativeColor: Vector4
 }
 
-/**
- * Parameters shared by every MMD material. Backends ignore what they can't
- * represent, e.g. `MMDPhysicalMaterial` has no toon or sphere texture.
- */
+/** Parameters shared by every MMD material. */
 export interface MMDMaterialParameters extends MeshPhongMaterialParameters {
   ambient?: ColorRepresentation
   sphereBlendMode?: MMDSphereBlendMode | null

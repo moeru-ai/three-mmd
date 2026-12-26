@@ -4,14 +4,13 @@ import type { MeshDepthMaterial, MeshDistanceMaterial } from 'three'
 import type { MMDMaterialParameters } from '../src/materials/types'
 
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
-import { Bone, BufferGeometry, Color, CustomBlending, DoubleSide, Float32BufferAttribute, FrontSide, NormalBlending, ShaderLib, Skeleton, SkinnedMesh, Texture } from 'three'
+import { Bone, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FrontSide, ShaderLib, Skeleton, SkinnedMesh, Texture } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MMDMaterialPlugin } from '../src/loaders/loader-plugin'
 import { installMMDMaterialBindings } from '../src/materials/bindings'
 import { applyMMDMaterialMorph, createMMDMaterialEvaluatedState } from '../src/materials/morph'
 import { MMDMaterialMorphs } from '../src/materials/morph-controller'
-import { MMDPhysicalMaterial } from '../src/materials/physical/mmd-physical-material'
 import { setSdefEnabled } from '../src/materials/sdef'
 import { MMDToonNodeMaterial } from '../src/materials/toon-node/mmd-toon-node-material'
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
@@ -72,7 +71,6 @@ describe('mmd material backends', () => {
 
   it('keeps the native material type so WebGLRenderer can find its shader', () => {
     expect(new MMDToonMaterial().type).toBe('MeshPhongMaterial')
-    expect(new MMDPhysicalMaterial().type).toBe('MeshPhysicalMaterial')
   })
 
   it('does not pass undefined parameters to Three material constructors', () => {
@@ -82,14 +80,6 @@ describe('mmd material backends', () => {
     expect(material).toBeInstanceOf(MMDToonMaterial)
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
-  })
-
-  it('lets each backend own its renderer blending defaults', () => {
-    const toon = new MMDToonMaterial(parameters())
-    const physical = new MMDPhysicalMaterial(parameters())
-
-    expect(toon.blending).toBe(CustomBlending)
-    expect(physical.blending).toBe(NormalBlending)
   })
 
   it('clones and copies the MMD properties', () => {
@@ -129,12 +119,6 @@ describe('mmd material backends', () => {
     const plugin = new MMDMaterialPlugin({ manager: {} as never, resourcePath: '' }, { materialType: MMDToonMaterial })
     expect(plugin.name).toBe('MMDMaterialPlugin')
     expect(plugin.materialType).toBe(MMDToonMaterial)
-  })
-
-  it('selects the opt-in Physical backend through MMDMaterialPlugin', () => {
-    const plugin = new MMDMaterialPlugin({ manager: {} as never, resourcePath: '' }, { materialType: MMDPhysicalMaterial })
-
-    expect(plugin.materialType).toBe(MMDPhysicalMaterial)
   })
 
   it('uses Three gradient-map coordinates for the PMX toon ramp', () => {
@@ -269,7 +253,6 @@ describe('mmd material backends', () => {
   it.each([
     ['toon', () => new MMDToonMaterial(parameters())],
     ['toon node', () => new MMDToonNodeMaterial(parameters())],
-    ['physical', () => new MMDPhysicalMaterial(parameters())],
   ] as const)('updates outline parameters on the %s material and leaves absent parameters alone', (_name, create) => {
     const material = create()
     material.userData.outlineParameters = {
@@ -328,21 +311,6 @@ describe('mmd toon bindings', () => {
     expect(sdefMesh.customDistanceMaterial).toBeDefined()
   })
 
-  it('installs the same SDEF surface and shadow binding for Physical materials', () => {
-    const material = new MMDPhysicalMaterial(parameters())
-    const mesh = new SkinnedMesh(new BufferGeometry(), [material])
-    const bone = new Bone()
-    mesh.add(bone)
-    mesh.bind(new Skeleton([bone]))
-    mesh.geometry.setAttribute('mmdSdefMask', new Float32BufferAttribute([1], 1))
-
-    installMMDMaterialBindings(mesh)
-
-    expect(material.defines?.MMD_USE_SDEF).toBe(1)
-    expect(mesh.customDepthMaterial).toBeDefined()
-    expect(mesh.customDistanceMaterial).toBeDefined()
-  })
-
   it('disables the SDEF shader variant for meshes without SDEF vertices', () => {
     const material = new MMDToonMaterial(parameters())
     const mesh = skinnedMesh([material])
@@ -377,17 +345,14 @@ describe('mmd toon bindings', () => {
     expect(distance.version).toBe(initialDistanceVersion + 1)
   })
 
-  it('selects Physical shadow variants from each group alpha surface', () => {
+  it('selects shadow variants from each group alpha surface', () => {
     const firstMap = new Texture()
     const secondMap = new Texture()
-    const first = new MMDPhysicalMaterial({ ...parameters(), map: firstMap, side: FrontSide })
-    const second = new MMDPhysicalMaterial({ ...parameters(), map: secondMap, side: DoubleSide })
+    const first = new MMDToonMaterial({ ...parameters(), map: firstMap, side: FrontSide })
+    const second = new MMDToonMaterial({ ...parameters(), map: secondMap, side: DoubleSide })
     first.alphaTest = 0.3
     second.alphaTest = 0.8
-    const mesh = new SkinnedMesh(new BufferGeometry(), [first, second])
-    const bone = new Bone()
-    mesh.add(bone)
-    mesh.bind(new Skeleton([bone]))
+    const mesh = skinnedMesh([first, second])
     mesh.geometry.setAttribute('mmdSdefMask', new Float32BufferAttribute([1], 1))
     installMMDMaterialBindings(mesh)
 

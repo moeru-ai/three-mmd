@@ -30,3 +30,4 @@ docs
 
 # Local agent scratch & tickets
 .scratch
+*.tsbuildinfo
