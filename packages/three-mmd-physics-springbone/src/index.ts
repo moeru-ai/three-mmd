@@ -9,7 +9,7 @@ import {
   VRMSpringBoneJointHelper,
   VRMSpringBoneManager,
 } from '@pixiv/three-vrm-springbone'
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 
 import { name } from '../package.json'
 import { deriveColliders, deriveJoints, STEP } from './derive'
@@ -30,6 +30,7 @@ export const MMDSpringBonePhysics: PhysicsFactory = (mmd) => {
   const gravity = new Vector3(0, -98, 0)
   let modelScale = mmd.scale
   let accumulator = 0
+  let hasPose = false
 
   mmd.mesh.updateMatrixWorld(true)
   const colliders = deriveColliders(mmd)
@@ -53,6 +54,8 @@ export const MMDSpringBonePhysics: PhysicsFactory = (mmd) => {
     return joint
   })
   joints.forEach(joint => manager.addJoint(joint))
+
+  const pose = joints.map(() => new Quaternion())
 
   const applyScale = () => {
     const magnitude = gravity.length() * modelScale
@@ -97,6 +100,7 @@ export const MMDSpringBonePhysics: PhysicsFactory = (mmd) => {
 
     reset: () => {
       accumulator = 0
+      hasPose = false
       manager.reset()
     },
 
@@ -111,19 +115,29 @@ export const MMDSpringBonePhysics: PhysicsFactory = (mmd) => {
       applyScale()
       mmd.mesh.updateMatrixWorld(true)
       accumulator = 0
+      hasPose = false
       manager.setInitState()
     },
 
     update: (delta: number) => {
-      if (!Number.isFinite(delta) || delta <= 0)
-        return
-
       // Keep the Verlet integration stable when the render loop stalls.
-      accumulator += Math.min(delta, 0.1)
+      if (delta > 0)
+        accumulator += Math.min(delta, 0.1)
+
+      // Between fixed steps (high refresh rates, a paused clock) the bones have
+      // been restored to the animated pose, so put the simulated one back.
+      if (accumulator < STEP) {
+        if (hasPose)
+          joints.forEach((joint, index) => joint.bone.quaternion.copy(pose[index]))
+        return
+      }
+
       while (accumulator >= STEP) {
         manager.update(STEP)
         accumulator -= STEP
       }
+      joints.forEach((joint, index) => pose[index].copy(joint.bone.quaternion))
+      hasPose = true
     },
   }
 }

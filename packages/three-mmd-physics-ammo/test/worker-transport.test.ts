@@ -133,7 +133,7 @@ describe('workerTransport', () => {
     expect(stepped).toBe(true)
     expect(client.latestDynamic[1]).toBeLessThan(10)
 
-    client.dispose(true)
+    client.dispose()
     expect(port.terminated).toBe(true)
   })
 
@@ -161,7 +161,7 @@ describe('workerTransport', () => {
     expect(stepped).toBe(true)
     expect(client.latestDynamic[1]).toBeLessThan(10)
 
-    client.dispose(true)
+    client.dispose()
     expect(port.terminated).toBe(true)
   })
 
@@ -179,7 +179,7 @@ describe('workerTransport', () => {
         transport: 'auto',
       })
       expect(client.transportKind).toBe('postMessage')
-      client.dispose(true)
+      client.dispose()
     }
     finally {
       if (descriptor)
@@ -235,7 +235,7 @@ describe('workerTransport', () => {
     expect(stepsAfter[1].delta).toBeLessThanOrEqual(0.25)
     expect(stepsAfter[1].delta).toBeGreaterThan(1 / 60)
 
-    client.dispose(true)
+    client.dispose()
   })
 
   it('handler answers a step message with a stepped reply', async () => {
@@ -295,7 +295,7 @@ describe('workerTransport', () => {
     // Zero gravity was applied before the step, so the body stays put.
     expect(client.latestDynamic[1]).toBeCloseTo(10, 3)
 
-    client.dispose(true)
+    client.dispose()
     expect(port.terminated).toBe(true)
   })
 
@@ -425,7 +425,7 @@ describe('workerTransport', () => {
     client.stepFrame(1 / 60)
     expect(sent.filter(m => m.type === 'ammo:step')).toHaveLength(2)
 
-    client.dispose(true)
+    client.dispose()
   })
 
   it('client discards stale pre-reset results and piggybacks reset transforms', () => {
@@ -474,6 +474,6 @@ describe('workerTransport', () => {
     messageListener?.({ data: { dynamic: fresh, seq: steps[1].seq, type: 'ammo:stepped' } })
     expect(client.latestDynamic[1]).toBe(5)
 
-    client.dispose(true)
+    client.dispose()
   })
 })

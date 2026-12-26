@@ -201,6 +201,9 @@ export class MMD {
     this.animationPose = undefined
 
     this.mesh.geometry.dispose()
+    this.mesh.skeleton.dispose()
+    this.mesh.customDepthMaterial?.dispose()
+    this.mesh.customDistanceMaterial?.dispose()
 
     const materials = Array.isArray(this.mesh.material) ? this.mesh.material : [this.mesh.material]
     const textures = new Set<Texture>()
@@ -349,8 +352,16 @@ export class MMD {
    * grants are in place while the bodies settle.
    */
   public warmupPhysics(frames = 60) {
-    if (!this.physics)
+    if (!this.physics || frames <= 0)
       return
+
+    if (this.physics.warmup) {
+      this.beforeUpdate()
+      this.beforePhysics()
+      this.physics.warmup(frames)
+      this.afterPhysics()
+      return
+    }
 
     for (let i = 0; i < frames; i++) {
       this.beforeUpdate()

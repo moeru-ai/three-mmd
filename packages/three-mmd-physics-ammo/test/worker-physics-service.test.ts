@@ -117,10 +117,8 @@ describe('workerPhysicsService', () => {
 
     physics.setGravity?.(new Vector3(0, 0, 0))
     physics.dispose?.()
-    // Injected workers are not owned, so dispose must not terminate them;
-    // it still sends the dispose command to free the worker-side core.
-    expect(workers[0].terminated).toBe(false)
-    workers[0].terminate()
+    // The factory runs once per model, so the worker goes away with it.
+    expect(workers[0].terminated).toBe(true)
   })
 
   it('plugin installs the worker physics factory', async () => {

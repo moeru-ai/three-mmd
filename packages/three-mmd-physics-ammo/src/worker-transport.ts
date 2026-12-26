@@ -26,6 +26,7 @@ import {
   SAB_CMD_GRAVITY,
   SAB_CMD_ROOT_POSITION,
   SAB_CMD_ROOT_QUATERNION,
+  SAB_CMD_WARMUP,
   SAB_CTRL_FLAGS,
   SAB_CTRL_OUTPUT_INDEX,
   SAB_CTRL_SEQ_DONE,
@@ -36,6 +37,7 @@ import {
   SAB_FLAG_RESET_TRANSFORMS,
   SAB_FLAG_ROOT_MOTION,
   SAB_FLAG_STATES,
+  SAB_FLAG_WARMUP,
   sabViewsFromHandles,
 } from './worker-protocol'
 
@@ -65,6 +67,13 @@ interface PendingFrame {
   resetTransforms?: Float32Array
   rootDelta?: { position: [number, number, number], quaternion: [number, number, number, number] }
   states?: Uint8Array
+  warmup?: number
+}
+
+const warmUp = (core: AmmoSimulationCore, frames: number, kinematic: Float32Array) => {
+  const discarded = new Float32Array(kinematic.length)
+  for (let i = 0; i < frames; i++)
+    core.step(1 / 60, kinematic, discarded)
 }
 
 const composeRootDelta = (
@@ -271,6 +280,9 @@ export class AmmoWorkerHandler {
     if (message.rootDelta)
       core.followRootMotion(message.rootDelta.position, message.rootDelta.quaternion)
 
+    if (message.warmup !== undefined)
+      warmUp(core, message.warmup, buffer)
+
     // In and out share the transferred buffer: input is consumed by the
     // kinematic apply at the start of the step, before results are written.
     core.step(message.delta, buffer, buffer)
@@ -338,6 +350,9 @@ export class AmmoWorkerHandler {
           ],
         )
       }
+
+      if (flags & SAB_FLAG_WARMUP)
+        warmUp(core, commandFloats[SAB_CMD_WARMUP], kinematic)
 
       this.outputIndex = this.outputIndex === 1 ? 0 : 1
       const output = this.outputIndex === 1 ? sab.dynamicB : sab.dynamicA
@@ -412,7 +427,7 @@ export class AmmoWorkerPhysicsClient {
     port.addEventListener('message', onMessage)
   }
 
-  public dispose(terminatePort: boolean) {
+  public dispose() {
     if (this.disposed)
       return
 
@@ -439,8 +454,7 @@ export class AmmoWorkerPhysicsClient {
     catch {
       // Port already gone; termination below is the real cleanup.
     }
-    if (terminatePort && typeof this.port.terminate === 'function')
-      this.port.terminate()
+    this.port.terminate?.()
   }
 
   /** Seq of the first result that may still be applied (reset boundary). */
@@ -504,6 +518,9 @@ export class AmmoWorkerPhysicsClient {
     // stale once the reset lands.
     this.resetSeq = this.seq
     this.minValidSeq = this.seq + 1
+    this.hasNewDynamic = false
+    // The reset transforms already include the root motion so far.
+    this.pending.rootDelta = undefined
     this.pending.reset = true
     this.pending.resetTransforms = transforms ? new Float32Array(transforms) : undefined
     if (transforms && this.transportKind === 'sab')
@@ -519,25 +536,29 @@ export class AmmoWorkerPhysicsClient {
     this.dispatchCommandIfIdle(message)
   }
 
+  /** Runs `frames` extra steps on the worker ahead of the next dispatched one. */
+  public queueWarmup(frames: number) {
+    this.pending.warmup = (this.pending.warmup ?? 0) + frames
+  }
+
   /**
    * Non-blocking step dispatch. Accumulates `delta` while a step is in
-   * flight instead of queueing messages.
+   * flight instead of queueing messages. Returns true when a step was
+   * dispatched. `pollLatest` frees the pipeline, so call it first.
    */
-  public stepFrame(delta: number, rootDelta?: AmmoRootDelta) {
+  public stepFrame(delta: number, rootDelta?: AmmoRootDelta): boolean {
     if (this.disposed)
-      return
+      return false
 
     this.pendingDelta = Math.min(this.pendingDelta + Math.max(delta, 0), MAX_PENDING_DELTA)
     if (rootDelta)
       this.pending.rootDelta = composeRootDelta(this.pending.rootDelta, rootDelta)
 
-    // Observe completion first so a finished step frees the pipeline slot.
-    // This must not consume the pose: `pollLatest` stays the only reader.
-    this.refreshInFlight()
     if (this.inFlightSeq !== null || this.pendingDelta <= 0)
-      return
+      return false
 
     this.dispatch()
+    return true
   }
 
   private dispatch() {
@@ -582,6 +603,10 @@ export class AmmoWorkerPhysicsClient {
         flags |= SAB_FLAG_RESET_TRANSFORMS
         this.sab.resetTransforms.set(pending.resetTransforms)
       }
+      if (pending.warmup !== undefined) {
+        flags |= SAB_FLAG_WARMUP
+        commandFloats[SAB_CMD_WARMUP] = pending.warmup
+      }
       Atomics.store(control, SAB_CTRL_FLAGS, flags)
       // dispatch only runs when inFlightSeq === null, so the worker is
       // guaranteed not to be reading sab.kinematic here.
@@ -613,6 +638,8 @@ export class AmmoWorkerPhysicsClient {
       message.rootDelta = pending.rootDelta
     if (pending.states)
       message.states = pending.states
+    if (pending.warmup !== undefined)
+      message.warmup = pending.warmup
     this.port.postMessage(message, [this.transferBuffer.buffer as ArrayBuffer])
   }
 
@@ -666,17 +693,6 @@ export class AmmoWorkerPhysicsClient {
         this.transferBuffer = new Float32Array(message.dynamic)
       }
     }
-    else if (this.transportKind === 'sab') {
-      this.pollLatest()
-    }
-  }
-
-  private refreshInFlight() {
-    if (this.transportKind !== 'sab' || !this.sab || this.inFlightSeq === null)
-      return
-    const done = Atomics.load(this.sab.control, SAB_CTRL_SEQ_DONE)
-    if (done >= this.inFlightSeq)
-      this.inFlightSeq = null
   }
 }
 

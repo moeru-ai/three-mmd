@@ -21,12 +21,14 @@ export const SAB_FLAG_ROOT_MOTION = 4
 export const SAB_FLAG_STATES = 8
 export const SAB_FLAG_DISPOSE = 16
 export const SAB_FLAG_RESET_TRANSFORMS = 32
+export const SAB_FLAG_WARMUP = 64
 
 /** SAB command float slots (Float32Array). */
 export const SAB_CMD_DELTA = 0
 export const SAB_CMD_GRAVITY = 1
 export const SAB_CMD_ROOT_POSITION = 4
 export const SAB_CMD_ROOT_QUATERNION = 7
+export const SAB_CMD_WARMUP = 11
 export const SAB_CMD_LENGTH = 16
 
 export interface AmmoSabBuffers {
@@ -122,6 +124,7 @@ export type AmmoWorkerInboundMessage
       seq: number
       states?: ArrayLike<number>
       type: 'ammo:step'
+      warmup?: number
     }
     | {
       gravity: AmmoVec3

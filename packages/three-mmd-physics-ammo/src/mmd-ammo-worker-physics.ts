@@ -31,17 +31,18 @@ import { FLOATS_PER_BODY } from './ammo-simulation-core'
 import { AmmoWorkerPhysicsClient } from './worker-transport'
 
 export interface MMDAmmoWorkerOptions {
+  /** Called once per model; the worker is terminated when the model is disposed. */
   createWorker?: () => Worker
   transport?: AmmoWorkerTransportOption
 }
-
-export type MMDAmmoWorkerPluginOptions = MMDAmmoWorkerOptions
 
 interface WorkerBodyInfo {
   bodyOffset: Matrix4
   bodyOffsetInverse: Matrix4
   bone: Bone | null
   index: number
+  localPosition: Vector3
+  localQuaternion: Quaternion
   physicsMode: number
   shapeModelTransform: Matrix4
 }
@@ -162,12 +163,15 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
   private disposed = false
   private readonly dynamicBodiesInTopologicalOrder: WorkerBodyInfo[] = []
   private gravity = new Vector3(0, -98, 0)
+  private hasPose = false
+  /** Root the in-flight step was dispatched at; its result is relative to it. */
+  private readonly inFlightRootMatrix = new Matrix4()
   private readonly initialTransforms: Float32Array
-  private readonly inversePhysicsRootMatrix = new Matrix4()
+  /** Inverse of the root that `client.latestDynamic` was simulated at. */
+  private readonly inversePoseRootMatrix = new Matrix4()
   private readonly inverseRootMatrix = new Matrix4()
   private readonly lastRootMatrix = new Matrix4()
   private readonly mmd: MMD
-  private readonly ownsWorker: boolean
   private readonly physicsRootMatrix = new Matrix4()
   private readonly rootDeltaMatrix = new Matrix4()
   private readonly rootDeltaPosition = new Vector3()
@@ -183,7 +187,6 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
 
   public constructor(mmd: MMD, options: MMDAmmoWorkerOptions = {}) {
     this.mmd = mmd
-    this.ownsWorker = !options.createWorker
     const worker = options.createWorker ? options.createWorker() : createDefaultWorker()
 
     this.buildBodyInfos()
@@ -194,6 +197,7 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
 
     this.readRootTransform()
     this.lastRootMatrix.copy(this.physicsRootMatrix)
+    this.inversePoseRootMatrix.copy(this.physicsRootMatrix).invert()
 
     const rigidBodies = this.buildDescriptors()
     const joints = this.buildJointDescriptors()
@@ -228,15 +232,14 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
       return
 
     this.disposed = true
-    this.client.dispose(this.ownsWorker)
+    this.client.dispose()
   }
 
   /** Maps a buffered body transform into rendered root space. */
   public getBufferRenderMatrix(index: number, buffer: Float32Array, target: Matrix4): Matrix4 {
-    this.readRootTransform()
     this.composeFromBuffer(buffer, index, target)
     return target
-      .premultiply(this.inversePhysicsRootMatrix)
+      .premultiply(this.inversePoseRootMatrix)
       .premultiply(this.mmd.mesh.matrixWorld)
   }
 
@@ -252,6 +255,9 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
     this.mmd.mesh.updateMatrixWorld(true)
     const current = this.fillCurrentBodyTransforms(new Float32Array(this.bodies.length * FLOATS_PER_BODY))
     this.client.latestDynamic.set(current)
+    this.inversePoseRootMatrix.copy(this.physicsRootMatrix).invert()
+    // Follow the animation until the first result after the reset arrives.
+    this.hasPose = false
     this.client.queueReset(current)
   }
 
@@ -264,8 +270,12 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
     if (this.disposed)
       return
 
+    // Poll before dispatching, while `inFlightRootMatrix` still belongs to the finished step.
+    const fresh = this.client.pollLatest()
+    if (fresh)
+      this.inversePoseRootMatrix.copy(this.inFlightRootMatrix).invert()
+
     this.readRootTransform()
-    this.mmd.mesh.updateMatrixWorld(true)
 
     // Root delta since the previous update, carried by the worker.
     const rootDeltaMatrix = this.rootDeltaMatrix
@@ -281,7 +291,7 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
       || Math.abs(this.rootDeltaQuaternion.w) <= 1 - 1e-12
 
     this.fillKinematicBuffer()
-    this.client.stepFrame(
+    const dispatched = this.client.stepFrame(
       delta,
       hasRootDelta
         ? {
@@ -296,8 +306,19 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
         : undefined,
     )
 
-    if (this.client.pollLatest())
+    if (dispatched)
+      this.inFlightRootMatrix.copy(this.physicsRootMatrix)
+
+    if (fresh)
       this.syncBonesFromBuffer(this.client.latestDynamic)
+    else if (this.hasPose)
+      this.holdPose()
+  }
+
+  /** Settles the bodies on the worker; the settled pose arrives with a later update. */
+  public warmup(frames: number) {
+    this.client.queueWarmup(frames - 1)
+    this.update(1 / 60)
   }
 
   private adjustPhysicsModeFromJoint(bodyA: WorkerBodyInfo, bodyB: WorkerBodyInfo) {
@@ -363,6 +384,8 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
         bodyOffsetInverse: bodyOffset.clone().invert(),
         bone,
         index: i,
+        localPosition: new Vector3(),
+        localQuaternion: new Quaternion(),
         physicsMode: params.physicsMode,
         shapeModelTransform,
       })
@@ -548,6 +571,18 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
     return this.temporaryMatrixC.copy(this.physicsRootMatrix).multiply(target)
   }
 
+  /**
+   * Repeats the last simulated pose while the worker is busy: the bones have
+   * been restored to the animated pose since. Bone-local, so it stays attached.
+   */
+  private holdPose() {
+    for (const info of this.dynamicBodiesInTopologicalOrder) {
+      info.bone!.quaternion.copy(info.localQuaternion)
+      if (info.physicsMode === Pmx.RigidBody.PhysicsMode.Physics)
+        info.bone!.position.copy(info.localPosition)
+    }
+  }
+
   private modelToBoneLocal(bone: Bone, modelTransform: Matrix4, target: Matrix4) {
     const parent = bone.parent
     if (parent && 'isBone' in parent && parent.isBone === true) {
@@ -575,24 +610,15 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
       this.rootQuaternion,
       this.temporaryScale.set(1, 1, 1),
     )
-    this.inversePhysicsRootMatrix.copy(this.physicsRootMatrix).invert()
   }
 
   private syncBonesFromBuffer(buffer: Float32Array) {
     this.readRootTransform()
 
-    const targetBodies = this.dynamicBodiesInTopologicalOrder.length > 0
-      ? this.dynamicBodiesInTopologicalOrder
-      : this.bodies
-
-    for (const info of targetBodies) {
-      if (!info.bone || info.physicsMode === Pmx.RigidBody.PhysicsMode.FollowBone)
-        continue
-
-      const index = info.index
-      this.composeFromBuffer(buffer, index, this.temporaryMatrixA)
+    for (const info of this.dynamicBodiesInTopologicalOrder) {
+      this.composeFromBuffer(buffer, info.index, this.temporaryMatrixA)
       // world -> model (drop scale), then into bone bind space.
-      this.temporaryMatrixB.copy(this.inversePhysicsRootMatrix).multiply(this.temporaryMatrixA)
+      this.temporaryMatrixB.copy(this.inversePoseRootMatrix).multiply(this.temporaryMatrixA)
       this.temporaryMatrixB.decompose(
         this.temporaryPosition,
         this.temporaryQuaternion,
@@ -604,7 +630,7 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
         this.temporaryScale.set(1, 1, 1),
       ).multiply(info.bodyOffsetInverse)
 
-      const bone = info.bone
+      const bone = info.bone!
       const preservedWorldPosition = info.physicsMode === Pmx.RigidBody.PhysicsMode.PhysicsWithBone
         ? bone.getWorldPosition(this.temporaryPositionB)
         : null
@@ -627,8 +653,11 @@ export class AmmoWorkerPhysicsService implements PhysicsService {
         bone.position.copy(this.temporaryPosition)
       }
 
+      info.localPosition.copy(bone.position)
+      info.localQuaternion.copy(bone.quaternion)
       bone.updateMatrixWorld(true)
     }
+    this.hasPose = true
   }
 }
 
@@ -637,7 +666,7 @@ export const createMMDAmmoWorkerPhysics = (
 ): ((mmd: MMD) => PhysicsService) => mmd => new AmmoWorkerPhysicsService(mmd, options)
 
 export const createMMDAmmoWorkerPlugin = (
-  options: MMDAmmoWorkerPluginOptions = {},
+  options: MMDAmmoWorkerOptions = {},
 ): MMDLoaderPluginFactory => () => ({
   afterBuild: mmd => mmd.setPhysics(createMMDAmmoWorkerPhysics(options)),
   name: '@moeru/three-mmd-physics-ammo/worker',

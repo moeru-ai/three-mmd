@@ -1,7 +1,7 @@
 import type { PmxObject as PmxObjectType } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
 
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject'
-import { Bone, BufferGeometry, Skeleton, SkinnedMesh, Texture } from 'three'
+import { Bone, BufferGeometry, MeshDepthMaterial, Skeleton, SkinnedMesh, Texture } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MMDToonMaterial } from '../src/materials/toon/mmd-toon-material'
@@ -58,6 +58,9 @@ describe('mmd dispose', () => {
     mesh.add(rootBone)
     mesh.bind(new Skeleton([rootBone]))
 
+    const skeletonDispose = vi.spyOn(mesh.skeleton, 'dispose')
+    mesh.customDepthMaterial = new MeshDepthMaterial()
+    const depthDispose = vi.spyOn(mesh.customDepthMaterial, 'dispose')
     const mmd = new MMD(createEmptyPmx(), mesh)
     const physicsDispose = vi.fn()
     mmd.setPhysics(() => ({
@@ -72,6 +75,8 @@ describe('mmd dispose', () => {
 
     expect(physicsDispose).toHaveBeenCalledTimes(1)
     expect(geometryDispose).toHaveBeenCalledTimes(1)
+    expect(skeletonDispose).toHaveBeenCalledTimes(1)
+    expect(depthDispose).toHaveBeenCalledTimes(1)
     expect(matADispose).toHaveBeenCalledTimes(1)
     expect(matBDispose).toHaveBeenCalledTimes(1)
     expect(sharedToonDispose).toHaveBeenCalledTimes(1)
