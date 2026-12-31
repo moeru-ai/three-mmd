@@ -1,6 +1,6 @@
 # `@moeru/three-mmd`
 
-Use MMD on Three.js
+Use MMD on Three.js — [Documentation](https://three-mmd.moeru.ai/)
 
 ## Packages
 

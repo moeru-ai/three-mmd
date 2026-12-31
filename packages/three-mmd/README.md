@@ -2,6 +2,8 @@
 
 MMD loading, animation, materials, and runtime lifecycle for Three.js.
 
+See the [full documentation](https://three-mmd.moeru.ai/) for guides and examples.
+
 ## Install
 
 ```bash
