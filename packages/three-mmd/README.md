@@ -25,8 +25,10 @@ const timer = new Timer()
 mixer.clipAction(buildAnimation(vmd, mmd.mesh)).play()
 
 // Call this once per render frame.
-const update = () =>
+const update = () => {
+  timer.update()
   mmd.updateWithMixer(timer.getDelta(), mixer)
+}
 ```
 
 `updateWithMixer()` restores the previous animation pose, advances the mixer,
@@ -99,7 +101,10 @@ manager.add(camera, { animation: cameraAnimation })
 manager.add(audio, { delayTime: 160 / 30 })
 
 // Keep this as the only update call for the registered assets.
-const update = () => manager.update(timer.getDelta())
+const update = () => {
+  timer.update()
+  manager.update(timer.getDelta())
+}
 ```
 
 Animations passed to `add` are created and played by the manager. The mixer and

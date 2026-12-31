@@ -29,8 +29,10 @@ const timer = new Timer()
 mixer.clipAction(buildAnimation(vmd, mmd.mesh)).play()
 
 // Call this once per render frame.
-const update = () =>
+const update = () => {
+  timer.update()
   mmd.updateWithMixer(timer.getDelta(), mixer)
+}
 ```
 
 `updateWithMixer()` restores the previous animation pose, advances the mixer,
