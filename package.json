@@ -30,7 +30,6 @@
     "eslint": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-react-refresh": "catalog:",
-    "pkgroll": "catalog:",
     "playwright": "catalog:",
     "react-router": "catalog:r3f",
     "tsdown": "catalog:",

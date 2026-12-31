@@ -38,7 +38,7 @@
     "types": "./dist/index.d.ts"
   },
   "scripts": {
-    "build": "pkgroll"
+    "build": "tsdown"
   },
   "peerDependencies": {
     "@react-three/fiber": "^9.3.0",

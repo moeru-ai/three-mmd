@@ -25,4 +25,7 @@ export default defineConfig({
   fixedExtension: false,
   minify: true,
   platform: 'browser',
+  treeshake: {
+    moduleSideEffects: id => id !== 'ammojs-typed',
+  },
 })

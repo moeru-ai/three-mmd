@@ -45,7 +45,6 @@ catalog:
   eslint-plugin-react-refresh: ^0.5.8
   foxact: ^0.3.12
   lamina: ^1.2.2
-  pkgroll: ^2.29.1
   playwright: 1.65.2
   shiki: ^4.4.3
   three: ^0.187.0
